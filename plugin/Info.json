@@ -1,0 +1,20 @@
+{
+  "name": "IINA Subtitler",
+  "identifier": "local.iina.subtitler",
+  "version": "1.0.1",
+  "author": { "name": "IINA Subtitler contributors" },
+  "description": "Translate the selected audio track into resumable SRT subtitles on your Mac.",
+  "entry": "main.js",
+  "preferencesPage": "preferences.html",
+  "permissions": ["file-system", "show-osd"],
+  "preferenceDefaults": {
+    "automatic": true,
+    "outputDirectory": "",
+    "target": "",
+    "recognizer": "apple",
+    "translator": "apple",
+    "recognizerPath": "",
+    "translatorPath": "",
+    "ffmpeg": ""
+  }
+}

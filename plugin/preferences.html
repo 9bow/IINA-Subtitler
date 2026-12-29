@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Subtitler preferences</title>
+  <style>
+    :root { color-scheme: light dark; font: 13px -apple-system, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; line-height: 1.42; }
+    main { max-width: 560px; margin: auto; }
+    section { padding: 12px 0; border-bottom: 1px solid light-dark(#dedede,#464646); }
+    section:first-child { padding-top: 0; }
+    section:last-child { border-bottom: 0; }
+    h2 { margin: 0 0 9px; font-size: 13px; }
+    label { display: flex; align-items: center; gap: 8px; }
+    label + label { margin-top: 8px; }
+    label span { flex: 0 0 110px; }
+    input[type=text], select { min-width: 0; flex: 1; font: inherit; }
+    input[type=text] { padding: 4px 6px; border: 1px solid light-dark(#c8c8c8,#666); border-radius: 5px; }
+    input[type=checkbox] { margin: 0; }
+    main p { margin: 6px 0 0; font-size: 12px; color: light-dark(#57575c,#babac0); }
+    [hidden] { display: none; }
+    @media (max-width: 330px) {
+      label:has(span) { display: grid; gap: 2px; }
+      input, select { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <label><input type="checkbox" data-pref-key="automatic" data-type="bool" checked>
+        <b>Translate automatically when a video opens</b>
+      </label>
+      <p>Uses the selected audio track. Matching languages and silent sections are skipped.</p>
+    </section>
+    <section>
+      <h2>Subtitles</h2>
+      <label><span>Translate to</span>
+        <input type="text" list="languages" data-pref-key="target" placeholder="System language" spellcheck="false">
+      </label>
+      <datalist id="languages">
+        <option value="en">English</option><option value="ko">Korean</option>
+        <option value="ja">Japanese</option><option value="zh-Hans">Chinese (Simplified)</option>
+        <option value="zh-Hant">Chinese (Traditional)</option><option value="fr">French</option>
+        <option value="de">German</option><option value="es">Spanish</option>
+        <option value="it">Italian</option><option value="pt">Portuguese</option>
+      </datalist>
+      <p>Enter a language code such as ko or en. Leave blank to follow macOS.</p>
+      <label style="margin-top: 10px"><span>Save SRT files in</span>
+        <input type="text" data-pref-key="outputDirectory" placeholder="Same folder as the video" spellcheck="false">
+      </label>
+      <p>Use a full path or ~/Movies/Subtitles. Files marked -wip- resume automatically.</p>
+    </section>
+    <section>
+      <h2>Engines</h2>
+      <label><span>Transcription</span>
+        <select id="recognizer">
+          <option value="apple">Apple Speech</option>
+          <option value="whisper">Whisper Base (local)</option>
+          <option value="external">External program / MLX</option>
+        </select>
+      </label>
+      <label id="recognizerFile" hidden><span>Speech worker</span>
+        <input type="text" data-pref-key="recognizerPath" placeholder="Full executable path" spellcheck="false">
+      </label>
+      <label><span>Translation</span>
+        <select id="translator">
+          <option value="apple">Apple Translation</option>
+          <option value="external">External program / MLX</option>
+        </select>
+      </label>
+      <label id="translatorFile" hidden><span>Text worker</span>
+        <input type="text" data-pref-key="translatorPath" placeholder="Full executable path" spellcheck="false">
+      </label>
+      <p>Built-in engines run on this Mac. Apple requires installed language models. Whisper identifies the spoken language.</p>
+      <p id="privacy" hidden>Only choose trusted programs. A speech worker receives audio, and a translation worker receives text. They may send data to other services.</p>
+    </section>
+    <section>
+      <label><span>FFmpeg</span>
+        <input type="text" data-pref-key="ffmpeg" placeholder="Find Homebrew installation" spellcheck="false">
+      </label>
+      <p>To apply changes to the current video, choose Generate or resume subtitles in the Plugin menu.</p>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const engines = document.querySelectorAll("select");
+      function update() {
+        let external = false;
+        for (const select of engines) {
+          const enabled = select.value === "external";
+          document.getElementById(select.id + "File").hidden = !enabled;
+          external = external || enabled;
+        }
+        document.getElementById("privacy").hidden = !external;
+      }
+      for (const select of engines) {
+        window.iina.preferences.get(select.id, value => {
+          select.value = value;
+          update();
+        });
+        select.addEventListener("change", () => {
+          window.iina.preferences.set(select.id, select.value);
+          update();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

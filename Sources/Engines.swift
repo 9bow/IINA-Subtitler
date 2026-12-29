@@ -1,0 +1,118 @@
+import Foundation
+import Translation
+
+// One persistent JSON-lines worker per selected external engine, so the model stays warm.
+final class ExternalEngine {
+    private let process = Process()
+    private let input = Pipe()
+    private let output = Pipe()
+
+    init(path: String) throws {
+        guard path.hasPrefix("/"), FileManager.default.isExecutableFile(atPath: path) else {
+            throw Failure("Select an executable by its absolute path in Subtitler preferences.")
+        }
+        process.executableURL = URL(fileURLWithPath: path)
+        process.standardInput = input
+        process.standardOutput = output
+        try process.run()
+    }
+
+    deinit {
+        try? input.fileHandleForWriting.close()
+        // Give long-lived workers a chance to release their model and shut down on EOF.
+        for _ in 0..<20 where process.isRunning { usleep(10_000) }
+        if process.isRunning { process.terminate() }
+    }
+
+    func request(_ fields: [String: String]) throws -> String {
+        let timeout = DispatchWorkItem { [process] in
+            if process.isRunning { process.terminate() }
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: timeout)
+        defer { timeout.cancel() }
+        var message = try JSONEncoder().encode(fields)
+        message.append(10)
+        try input.fileHandleForWriting.write(contentsOf: message)
+        var response = Data()
+        while response.last != 10 {
+            let part = output.fileHandleForReading.availableData
+            guard !part.isEmpty, response.count + part.count <= 65536 else {
+                throw Failure("The external engine stopped or returned an invalid reply.")
+            }
+            response.append(part)
+        }
+        let result = try JSONDecoder().decode([String: String].self, from: response)
+        if let error = result["error"] { throw Failure(String(error.prefix(200))) }
+        guard let text = result["text"] else { throw Failure("External engine reply has no text.") }
+        return text
+    }
+}
+
+final class Engines {
+    private let job: Job
+    private let bin: URL
+    private let target: Language
+    private var whisper: Whisper?
+    private var speech: AppleSpeech?
+    private var recognizer: ExternalEngine?
+    private var translator: ExternalEngine?
+    private var session: TranslationSession?
+
+    init(job: Job, bin: URL, target: Language) {
+        self.job = job
+        self.bin = bin
+        self.target = target
+    }
+
+    func model() throws -> Whisper {
+        if let whisper { return whisper }
+        let model = try Whisper(bin: bin)
+        whisper = model
+        return model
+    }
+
+    func identify(_ samples: [Float]) throws -> Language {
+        defer { if job.recognizer != "whisper" { whisper = nil } }
+        return try model().detect(samples)
+    }
+
+    func transcribe(_ samples: [Float], source: String) async throws -> String {
+        switch job.recognizer {
+        case "apple":
+            if speech == nil { speech = try await AppleSpeech(source: source, install: job.installSpeech == true) }
+            return try await speech!.transcribe(samples)
+        case "whisper":
+            return try model().transcribe(samples, source: source)
+        case "external":
+            if recognizer == nil { recognizer = try ExternalEngine(path: job.recognizerPath) }
+            let pcm = samples.withUnsafeBytes { Data($0).base64EncodedString() }
+            return try recognizer!.request(["source": source, "pcm_f32le_16000": pcm])
+        default:
+            throw Failure("Unknown speech recognition engine.")
+        }
+    }
+
+    func translate(_ text: String, source: String) async throws -> String {
+        switch job.translator {
+        case "apple":
+            if session == nil {
+                let from = Locale.Language(identifier: source)
+                let to = Locale.Language(identifier: target.tag)
+                switch await LanguageAvailability().status(from: from, to: to) {
+                case .installed:
+                    session = TranslationSession(installedSource: from, target: to)
+                case .supported:
+                    throw Failure("Download \(source) and \(target.tag) in System Settings > General > Language & Region > Translation Languages.")
+                default:
+                    throw Failure("Apple Translation does not support \(source) to \(target.tag). Select an external engine.")
+                }
+            }
+            return try await session!.translate(text).targetText
+        case "external":
+            if translator == nil { translator = try ExternalEngine(path: job.translatorPath) }
+            return try translator!.request(["source": source, "target": target.tag, "text": text])
+        default:
+            throw Failure("Unknown translation engine.")
+        }
+    }
+}
