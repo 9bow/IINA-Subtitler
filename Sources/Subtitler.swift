@@ -65,8 +65,8 @@ final class Subtitler {
         var sequence = job.sequence
 
         gaps: while let gap = progress.next(from: priority, until: job.duration) {
-            let reader = try AudioReader(job, range: gap)
-            var cursor = gap.lowerBound
+            var cursor = progress.readStart(before: gap.lowerBound)
+            let reader = try AudioReader(job, range: cursor..<gap.upperBound)
             while cursor < gap.upperBound {
                 let latest = try Self.read(control)
                 if latest.sequence != sequence {
@@ -75,11 +75,16 @@ final class Subtitler {
                     continue gaps
                 }
 
-                let requested = min(12_000, gap.upperBound - cursor)
+                let lookback = max(0, gap.lowerBound - cursor)
+                let requested = min(12_000 + lookback, gap.upperBound - cursor)
                 let samples = try reader.read(milliseconds: requested)
                 let length = samples.count / samplesPerMS
                 let last = length < requested || cursor + length == gap.upperBound
                 var speech = try detector.speech(in: samples)
+                var through = cursor
+                if lookback > 0 {
+                    through += SpeechTiming.prioritize(&speech, at: lookback)
+                }
 
                 // Keep the trailing audio for the next pass if a word may cross this window.
                 var consume = last ? length : length - 500
@@ -91,7 +96,6 @@ final class Subtitler {
                         consume = max(speech.last?.upperBound ?? 0, start)
                     }
                 }
-                var through = cursor
                 if progress.source == nil && !speech.isEmpty {
                     let voice = speech.flatMap { samples[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
                     let source = try engines.identify(voice)

@@ -160,6 +160,25 @@ test("a seek, player close and reopen preserve completed islands and fill only m
   times(read(continuous.path)).forEach((t, i) => assert.ok(Math.abs(t - positions[i]) < 0.12));
 });
 
+test("a seek into speech translates the whole active phrase before backfilling", async () => {
+  const initial = calls();
+  const job = launch("mid-phrase");
+  await until(() => calls() > initial);
+  job.seek(33400);
+  await until(() => job.status()?.count === 2);
+  const wip = job.status().path;
+  const starts = times(read(wip));
+  job.stop();
+  await job.wait();
+  assert.equal(starts.length, 2);
+  assert.ok(Math.abs(starts[1] - 31.2) < 0.3, starts.join(","));
+  const final = await launch("mid-phrase", { position: 33400 }).wait();
+  assert.equal(final.count, 5);
+  assert.equal(final.completed, 50000);
+  assert.equal(fs.existsSync(wip), false);
+  assert.deepEqual(times(read(final.path)).map(t => Math.floor(t / 10)), [0, 1, 2, 3, 4]);
+});
+
 test("failed decoding or translation never produces a completed subtitle", async () => {
   const invalid = await launch("invalid", { stream: "0:99" }).wait(1);
   assert.equal(invalid.state, "error");

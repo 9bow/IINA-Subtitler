@@ -31,9 +31,22 @@ struct ProgressTests {
         precondition(SpeechTiming.withContext(spoken, within: 950..<3030) == 950..<3030)
         precondition(SpeechTiming.withContext(spoken, within: spoken) == spoken)
 
+        var phrases = [200..<900, 1000..<3000, 5000..<7000]
+        precondition(SpeechTiming.prioritize(&phrases, at: 2400) == 900)
+        precondition(phrases == [1000..<3000, 5000..<7000])
+        precondition(SpeechTiming.prioritize(&phrases, at: 3000) == 3000)
+        precondition(phrases == [5000..<7000])
+        precondition(SpeechTiming.prioritize(&phrases, at: 4990) == 4650)
+        precondition(SpeechTiming.prioritize(&phrases, at: 7600) == 7600)
+        precondition(phrases.isEmpty)
+
         var state = Progress()
         state.record(4000..<5000, cue: Cue(start: 4200, end: 5000, text: "Second"))
         state.record(0..<2000, cue: nil)
+        precondition(state.readStart(before: 0) == 0)
+        precondition(state.readStart(before: 3600) == 2000)
+        precondition(state.readStart(before: 5000) == 5000)
+        precondition(state.readStart(before: 21000) == 13000)
         precondition(state.next(from: 4500, until: 6000) == 5000..<6000)
         state.record(5000..<6000, cue: nil)
         precondition(state.next(from: 5500, until: 6000) == 2000..<4000)

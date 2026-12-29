@@ -73,6 +73,15 @@ enum SpeechTiming {
     static func withContext(_ speech: Range<Int>, within available: Range<Int>) -> Range<Int> {
         max(available.lowerBound, speech.lowerBound - 350)..<min(available.upperBound, speech.upperBound + 350)
     }
+
+    // Keep the phrase that crosses the seek point. Earlier phrases still need backfilling.
+    static func prioritize(_ speech: inout [Range<Int>], at offset: Int) -> Int {
+        let previous = speech.last { $0.upperBound <= offset }?.upperBound ?? 0
+        speech.removeAll { $0.upperBound <= offset }
+        guard let first = speech.first else { return offset }
+        let start = withContext(first, within: previous..<first.upperBound).lowerBound
+        return min(start, offset)
+    }
 }
 
 // Media time in milliseconds. Coverage includes silence and can be disjoint after seeking.
@@ -91,6 +100,12 @@ struct Progress: Codable {
         }
         if cursor < end { return cursor..<end }
         return position > 0 ? next(from: 0, until: end) : nil
+    }
+
+    // Allow one full VAD phrase and its padding, without reading a completed interval again.
+    func readStart(before position: Int) -> Int {
+        let boundary = covered.last { $0.upperBound <= position }?.upperBound ?? 0
+        return max(boundary, position - 8000)
     }
 
     mutating func record(_ interval: Range<Int>, cue: Cue?) {
