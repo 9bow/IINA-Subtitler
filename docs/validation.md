@@ -35,7 +35,23 @@ The engines ran sequentially with the same source language and input clips. The 
 
 ## IINA playback and Korean translation
 
-IINA 1.5.2 ran the installed 1.0.0 plugin on the same Mac. Automatic processing was enabled with target `ko`, Apple Speech, Apple Translation and the default output folder. Both videos had English audio and no embedded subtitle track. The two Korean SRTs matched the same version's direct helper output byte for byte. The subtitle text and the selected track were also checked in the player.
+IINA 1.5.2 ran the local 1.0.0 build and then the [1.0.1 release](https://github.com/9bow/IINA-Subtitler/releases/tag/v1.0.1) on the same Mac. The update retained automatic processing, target `ko`, Apple Speech, Apple Translation and the default output folder. Both architectures passed signature verification. The installer downloaded from the private release matched the installed package by SHA-256. Building from a fresh export of the tag reproduced all eight files inside the archive.
+
+### Installed release 1.0.1
+
+Fresh copies of the three English videos had no subtitle track or sidecar. They were opened one at a time in a running IINA instance via [mpv's JSON IPC](https://mpv.io/manual/stable/#json-ipc) on a private local socket. The models were warm. Times run from the load request to observing the selected subtitle track, polled every 40 ms. They exclude application startup and screen refresh. These single observations are sensitive to cache state and system load.
+
+| Video | Duration | First work track | Completed track | Korean cues |
+|---|---:|---:|---:|---:|
+| Weekly address | 4:47 | 1.17 s | 11.39 s | 53 |
+| FLEURS batch 1 | 12:00 | 0.84 s | 15.24 s | 65 |
+| FLEURS batch 2 | 12:00 | 0.80 s | 15.41 s | 73 |
+
+All three SRTs matched the 1.0.1 helper output byte for byte. The player's selected text matched the corresponding SRT at 13.93, 15.88 and 27.73 seconds respectively. The two FLEURS files covered 120/120 prompts. The scores below were reproduced from the installed plugin's output.
+
+### Initial build 1.0.0
+
+The two Korean SRTs matched the same version's direct helper output byte for byte. The subtitle text and the selected track were also checked in the player.
 
 | Video | Duration | First work file | Final file | Korean cues |
 |---|---:|---:|---:|---:|
@@ -46,9 +62,9 @@ Times run from opening the file to the SRT write, with a 25 ms observer. The fir
 
 ### Selected audio track
 
-A two-minute MKV contained Korean speech labeled English, English speech labeled Korean and a silent track. On opening, the Korean track produced no SRT. Switching to silence also produced none. Selecting English produced 13 Korean cues matching the corresponding single-track results. Returning to Korean deselected the generated subtitle. Selecting English again reused the file without changing its modification time or SHA-256 digest.
+A two-minute MKV contained Korean speech labeled English, English speech labeled Korean and a silent track. In both versions the Korean and silent tracks produced no SRT. Selecting English produced 13 cues with 1.0.0 and 11 with 1.0.1. All matched their respective single-track translations. Returning to Korean deselected the generated subtitle.
 
-Reopening that MKV in a fresh IINA instance exposed an additional case. IINA selected the sibling SRT for the English track while playing Korean. Version 1.0.1 checks for this startup selection by matching the video path and generated filename. Tests replay selection before, during and after detection. The 1.0.1 change was tested with simulated player events. The installed 1.0.0 plugin was used for the IINA observations.
+Reopening that MKV with 1.0.0 exposed a problem. IINA selected the sibling SRT for the English track while playing Korean. Version 1.0.1 checks the video path and generated filename during startup. On reopening the same MKV in a fresh IINA instance with 1.0.1, the player selected that SRT at 0.683 s and the plugin deselected it at 0.684 s. Manual selection still worked. Switching to English restored the saved file with its original modification time and SHA-256 digest. Switching to silence removed the active subtitle.
 
 ### Translation quality
 
@@ -73,11 +89,17 @@ The bundled Whisper model was faster, but its WER and CER were both more than on
 
 ### Seeking and recovery
 
-The longer test used a 47:50 MKV with ten 287-second copies of the address. This repeats the same content to test the timeline. In IINA, jumping to 33:30 after 66 captions put the next new section at 33:34.54 within 0.57 s of the jump. Processing returned to the gap near 04:26 after reaching the end. Closing the window left 353 translated cues in the work file.
+The longer test used a 47:50 MKV with ten 287-second copies of the address. This repeats the same content to test the timeline. Each version used a fresh file identity. All comparisons of saved cues use exact start time, end time and text. Sequential SRT numbers can change as gaps are filled.
+
+**Installed 1.0.1.** Seeking to 33:30 produced a cue at 33:34.54 after about 0.60 s. Terminating the test instance left 111 cues. A fresh IINA instance selected the saved work track by 0.79 s and filled the first gap from 04:05.91. A backward seek to 15:40 produced a cue at 15:40.16 after about 0.58 s. The second exit left 262 cues.
+
+The next instance restored 262 cues, continued at 10:07.64 and selected the finished SRT after 52.54 s. All **516** final cues contained Korean, including every cue from both stops. No duplicate entries, overlaps or work files remained. All 920 reference intervals intersected a cue, with 95.45% median time coverage. Playback at 15:42.53 matched the saved text before and after completion. Opening the finished video in another fresh instance selected the completed file by 0.72 s without changing its SHA-256 digest or modification time.
+
+**Initial 1.0.0.** In IINA, jumping to 33:30 after 66 captions put the next new section at 33:34.54 within 0.57 s of the jump. Processing returned to the gap near 04:26 after reaching the end. Closing the window left 353 translated cues in the work file.
 
 Two new instances of IINA opened the same file via `iina-cli`. The first restored all 353 cues and continued at 09:39.58 after a speech-free interval. A backward seek to 15:40 produced a cue at 15:40.16 about 0.49 s later. At 15:42.53 the player's subtitle text matched the work file. Terminating that test instance left 465 cues. The next instance restored all 465, filled the earlier gap starting at 11:22.63 and selected the completed SRT after 46.65 s. The work file disappeared. All **703** final cues contained Korean text and retained both sets of saved times and translations. There were no duplicates or overlaps. Each of 920 reference intervals intersected a final cue. The player returned the same text at 15:42.53 before and after completion.
 
-The packaged helper was also exercised independently. It reproduced the 353-cue IINA work file byte for byte after the same jump and a forced exit. The next helper process restored those cues in 12 ms, received a backward seek to 15:40 and stopped at 406 cues. The 1.0.1 helper finished that 1.0.0 checkpoint with 626 cues. A separate run using 1.0.1 throughout finished with 518 cues. Both runs preserved every cue present at each stop, including its exact times and text. Both intersected all 920 reference intervals, with no overlaps, duplicates or remaining work file. Counts differ because the two versions group speech differently.
+**Independent helper checks.** The 1.0.0 helper reproduced the 353-cue IINA work file byte for byte after the same jump and a forced exit. The next helper process restored those cues in 12 ms, received a backward seek to 15:40 and stopped at 406 cues. The 1.0.1 helper finished that 1.0.0 checkpoint with 626 cues. A separate run using 1.0.1 throughout finished with 518 cues. Both runs preserved every saved cue and intersected all 920 reference intervals, with no overlaps, duplicates or remaining work file. Counts vary with the version's speech grouping and the positions of seeks and interruptions.
 
 ### Reproduce the Korean translation comparison
 
