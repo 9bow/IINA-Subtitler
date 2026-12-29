@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const vm = require("node:vm");
 const fs = require("node:fs");
 const { preferenceDefaults } = require("../plugin/Info.json");
+const { translate, languages, phrases } = require("../plugin/strings.js");
 const source = fs.readFileSync("plugin/main.js", "utf8");
 
 function player({ delayedRegistration = false } = {}) {
@@ -31,7 +32,10 @@ function player({ delayedRegistration = false } = {}) {
   const iina = {
     core: { status: {}, osd: text => osd.push(text) }, console: { log() {} },
     event: { on: (name, callback) => { events[name] = callback; } },
-    menu: { addItem() {}, item: (title, fn) => { actions[title] = fn; } },
+    menu: {
+      addItem() {}, item: (title, fn) => { actions[title] = fn; },
+      removeAllItems() { for (const title of Object.keys(actions)) delete actions[title]; }
+    },
     preferences: { get: key => settings[key] },
     file: {
       exists: path => files.has(path), read: path => files.get(path),
@@ -64,13 +68,100 @@ function player({ delayedRegistration = false } = {}) {
     }
   };
   vm.runInNewContext(source, {
-    iina, setTimeout: fn => later(fn, false), setInterval: fn => later(fn, true),
+    iina, require: require("node:module").createRequire(require.resolve("../plugin/main.js")),
+    setTimeout: fn => later(fn, false), setInterval: fn => later(fn, true),
     // IINA schedules timer registration asynchronously. An immediate clear can miss it.
     clearTimeout: id => !delayedRegistration && timers.delete(id), clearInterval: id => timers.delete(id)
   });
   const open = () => { events["mpv.file-loaded"](); tick(); return jobs.at(-1); };
   return { open, events, settings, props, tick, jobs, files, commands, actions, osd };
 }
+
+test("all menu, settings and native messages have complete translations and matching slots", () => {
+  const html = fs.readFileSync("plugin/preferences.html", "utf8");
+  const manifest = require("../plugin/Info.json");
+  assert.deepEqual(languages, ["ko", "ja", "zh-Hans"]);
+  assert.equal(preferenceDefaults.uiLanguage, "en");
+  for (const lang of languages) assert.ok(manifest.localized[lang].description);
+  const used = new Set();
+  for (const [, label] of html.matchAll(/data-i18n>([^<]+)</g)) used.add(label);
+  for (const [, hint] of html.matchAll(/data-pref-key="[^"]+" placeholder="([^"]+)"/g)) used.add(hint);
+  for (const [, label] of source.matchAll(/(?:text\(|template: )"([^"]+)"/g)) used.add(label);
+  for (const file of fs.readdirSync("Sources").filter(file => file.endsWith(".swift"))) {
+    const swift = fs.readFileSync("Sources/" + file, "utf8");
+    for (const [, message] of swift.matchAll(/throw Failure\("([^"]+)"/g)) used.add(message);
+  }
+  assert.deepEqual(used, new Set(Object.keys(phrases)));
+  const slots = value => (value.match(/\{\d+\}/g) || []).sort();
+  for (const [message, translations] of Object.entries(phrases)) {
+    assert.equal(translations.length, languages.length, message);
+    for (const value of translations) {
+      assert.ok(value.trim(), message);
+      assert.deepEqual(slots(value), slots(message), value);
+    }
+  }
+  assert.equal(translate("fr", "Subtitles"), "Subtitles");
+  assert.equal(translate("ko", "External engine: {0}", "$& {0}"), "외부 엔진: $& {0}");
+});
+
+test("switching UI languages updates the menu and live status without altering an active job", () => {
+  const p = player();
+  p.settings.target = "zh-Hant";
+  const job = p.open(), before = job.config();
+  job.send({ state: "running", count: 3, completed: 60000 });
+  p.tick();
+  for (const [lang, title, count] of [
+    ["ko", "자막 진행 상황 보기", "자막 3개"], ["ja", "字幕の進捗を表示", "字幕 3 件"],
+    ["zh-Hans", "查看字幕生成进度", "共 3 条字幕"], ["en", "Show subtitle progress", "3 subtitles"]
+  ]) {
+    p.settings.uiLanguage = lang;
+    p.events["iina.menu-update"]();
+    p.events["iina.menu-update"]();
+    assert.equal(Object.keys(p.actions).length, 4);
+    p.actions[title]();
+    assert.match(p.osd.at(-1), /50%/);
+    assert.ok(p.osd.at(-1).includes(count));
+    assert.deepEqual(job.config(), before);
+    assert.equal(p.jobs.length, 1);
+  }
+  p.settings.uiLanguage = "ko";
+  p.events["iina.menu-update"]();
+  p.actions["중지하고 진행 상황 저장"]();
+  assert.match(p.osd.at(-1), /저장했습니다/);
+  assert.equal(p.files.size, 0);
+});
+
+test("localized errors preserve the language codes and can be redisplayed in another language", () => {
+  const p = player();
+  p.settings.uiLanguage = "ja";
+  const job = p.open();
+  job.send({ state: "error", message: "English fallback", failure: {
+    template: "Apple Translation does not support {0} to {1}. Select an external engine.",
+    arguments: ["en", "zh-TW"]
+  } });
+  p.tick();
+  assert.match(p.osd.at(-1), /enからzh-TW/);
+  p.settings.uiLanguage = "ko";
+  p.events["iina.menu-update"]();
+  p.actions["자막 진행 상황 보기"]();
+  assert.match(p.osd.at(-1), /en에서 zh-TW/);
+});
+
+test("a new target matching the speech clears the previous translation on the open video", () => {
+  const p = player();
+  p.settings.target = "ko";
+  p.props["track-list"].push({ type: "sub", id: 9, "external-filename": "/manual.srt" });
+  p.open().send({ state: "complete", count: 1, path: "/generated.ko.srt" });
+  p.tick();
+  p.settings.target = "en";
+  p.actions["Generate or resume subtitles"]();
+  p.tick();
+  assert.equal(p.jobs.at(-1).config().target, "en");
+  p.jobs.at(-1).send({ state: "same" });
+  p.tick();
+  assert.deepEqual(p.commands.at(-1), ["sub-remove", "11"]);
+  assert.ok(p.props["track-list"].some(track => track.id === 9));
+});
 
 test("auto-start selects ff-index instead of aid and defaults to Apple and the system language", () => {
   const p = player();

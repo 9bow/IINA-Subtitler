@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Subtitler preferences</title>
+  <title data-i18n>Subtitler preferences</title>
+  <script src="strings.js"></script>
   <style>
     :root { color-scheme: light dark; font: 13px -apple-system, sans-serif; }
     * { box-sizing: border-box; }
@@ -14,14 +15,14 @@
     section:last-child { border-bottom: 0; }
     h2 { margin: 0 0 9px; font-size: 13px; }
     label { display: flex; align-items: center; gap: 8px; }
-    label + label { margin-top: 8px; }
-    label span { flex: 0 0 110px; }
+    label ~ label { margin-top: 8px; }
+    label span { flex: 0 0 124px; }
     input[type=text], select { min-width: 0; flex: 1; font: inherit; }
     input[type=text] { padding: 4px 6px; border: 1px solid light-dark(#c8c8c8,#666); border-radius: 5px; }
     input[type=checkbox] { margin: 0; }
     main p { margin: 6px 0 0; font-size: 12px; color: light-dark(#57575c,#babac0); }
     [hidden] { display: none; }
-    @media (max-width: 330px) {
+    @media (max-width: 360px) {
       label:has(span) { display: grid; gap: 2px; }
       input, select { max-width: 100%; }
     }
@@ -30,63 +31,127 @@
 <body>
   <main>
     <section>
-      <label><input type="checkbox" data-pref-key="automatic" data-type="bool" checked>
-        <b>Translate automatically when a video opens</b>
+      <label><span data-i18n>Interface language</span>
+        <select id="uiLanguage">
+          <option value="en" lang="en">English</option>
+          <option value="ko" lang="ko">한국어</option>
+          <option value="ja" lang="ja">日本語</option>
+          <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+        </select>
       </label>
-      <p>Uses the selected audio track. Matching languages and silent sections are skipped.</p>
+      <label><input type="checkbox" data-pref-key="automatic" data-type="bool" checked>
+        <b data-i18n>Translate automatically when a video opens</b>
+      </label>
+      <p data-i18n>Uses the selected audio track. Matching languages and silent sections are skipped.</p>
     </section>
     <section>
-      <h2>Subtitles</h2>
-      <label><span>Translate to</span>
-        <input type="text" list="languages" data-pref-key="target" placeholder="System language" spellcheck="false">
+      <h2 data-i18n>Subtitles</h2>
+      <label><span data-i18n>Translate to</span>
+        <select id="target">
+          <option value="" data-i18n>System language</option>
+          <option value="en" data-i18n>English</option>
+          <option value="ko" data-i18n>Korean</option>
+          <option value="ja" data-i18n>Japanese</option>
+          <option value="zh-Hans" data-i18n>Chinese (Simplified)</option>
+          <option value="zh-Hant" data-i18n>Chinese (Traditional)</option>
+          <option value="other" data-i18n>Other language</option>
+        </select>
+      </label>
+      <label id="customTarget" hidden><span data-i18n>Language code</span>
+        <input type="text" id="targetCode" list="languages" placeholder="fr, de, es, it, pt" spellcheck="false">
       </label>
       <datalist id="languages">
-        <option value="en">English</option><option value="ko">Korean</option>
-        <option value="ja">Japanese</option><option value="zh-Hans">Chinese (Simplified)</option>
-        <option value="zh-Hant">Chinese (Traditional)</option><option value="fr">French</option>
-        <option value="de">German</option><option value="es">Spanish</option>
-        <option value="it">Italian</option><option value="pt">Portuguese</option>
+        <option value="fr" data-i18n>French</option><option value="de" data-i18n>German</option>
+        <option value="es" data-i18n>Spanish</option><option value="it" data-i18n>Italian</option>
+        <option value="pt" data-i18n>Portuguese</option>
       </datalist>
-      <p>Enter a language code such as ko or en. Leave blank to follow macOS.</p>
-      <label style="margin-top: 10px"><span>Save SRT files in</span>
+      <label><span data-i18n>Save SRT files in</span>
         <input type="text" data-pref-key="outputDirectory" placeholder="Same folder as the video" spellcheck="false">
       </label>
-      <p>Use a full path or ~/Movies/Subtitles. Files marked -wip- resume automatically.</p>
+      <p data-i18n>Use a full path or ~/Movies/Subtitles. Files marked -wip- resume automatically.</p>
     </section>
     <section>
-      <h2>Engines</h2>
-      <label><span>Transcription</span>
+      <h2 data-i18n>Engines</h2>
+      <label><span data-i18n>Transcription</span>
         <select id="recognizer">
           <option value="apple">Apple Speech</option>
-          <option value="whisper">Whisper Base (local)</option>
-          <option value="external">External program / MLX</option>
+          <option value="whisper" data-i18n>Whisper Base (local)</option>
+          <option value="external" data-i18n>External program / MLX</option>
         </select>
       </label>
-      <label id="recognizerFile" hidden><span>Speech worker</span>
+      <label id="recognizerFile" hidden><span data-i18n>Speech worker</span>
         <input type="text" data-pref-key="recognizerPath" placeholder="Full executable path" spellcheck="false">
       </label>
-      <label><span>Translation</span>
+      <label><span data-i18n>Translation</span>
         <select id="translator">
           <option value="apple">Apple Translation</option>
-          <option value="external">External program / MLX</option>
+          <option value="external" data-i18n>External program / MLX</option>
         </select>
       </label>
-      <label id="translatorFile" hidden><span>Text worker</span>
+      <label id="translatorFile" hidden><span data-i18n>Text worker</span>
         <input type="text" data-pref-key="translatorPath" placeholder="Full executable path" spellcheck="false">
       </label>
-      <p>Built-in engines run on this Mac. Apple requires installed language models. Whisper identifies the spoken language.</p>
-      <p id="privacy" hidden>Only choose trusted programs. A speech worker receives audio, and a translation worker receives text. They may send data to other services.</p>
+      <p data-i18n>Built-in engines run on this Mac. Apple requires installed language models. Whisper identifies the spoken language.</p>
+      <p id="privacy" hidden data-i18n>Only choose trusted programs. A speech worker receives audio, and a translation worker receives text. They may send data to other services.</p>
     </section>
     <section>
       <label><span>FFmpeg</span>
         <input type="text" data-pref-key="ffmpeg" placeholder="Find Homebrew installation" spellcheck="false">
       </label>
-      <p>To apply changes to the current video, choose Generate or resume subtitles in the Plugin menu.</p>
+      <p data-i18n>To apply changes to the current video, choose Generate or resume subtitles in the Plugin menu.</p>
     </section>
   </main>
   <script>
     (() => {
-      const engines = document.querySelectorAll("select");
+      const prefs = window.iina.preferences;
+      const language = document.getElementById("uiLanguage");
+      const labels = Array.from(document.querySelectorAll("[data-i18n], [data-pref-key][placeholder]"), element => {
+        const field = element.hasAttribute("placeholder") ? "placeholder" : "textContent";
+        return { element, field, original: element[field] };
+      });
+      function localize(value) {
+        language.value = value;
+        if (!language.value) language.value = "en";
+        document.documentElement.lang = language.value;
+        for (const { element, field, original } of labels) {
+          element[field] = translate(language.value, original);
+        }
+      }
+      prefs.get("uiLanguage", localize);
+      language.addEventListener("change", () => {
+        prefs.set("uiLanguage", language.value);
+        localize(language.value);
+      });
+
+      const target = document.getElementById("target");
+      const code = document.getElementById("targetCode");
+      const custom = document.getElementById("customTarget");
+      prefs.get("target", value => {
+        target.value = value || "";
+        if (target.selectedIndex < 0) {
+          target.value = "other";
+          code.value = value;
+        }
+        custom.hidden = target.value !== "other";
+      });
+      target.addEventListener("change", () => {
+        custom.hidden = target.value !== "other";
+        if (custom.hidden) {
+          prefs.set("target", target.value);
+        } else {
+          code.focus();
+          if (code.value.trim()) prefs.set("target", code.value.trim());
+        }
+      });
+      code.addEventListener("change", () => {
+        prefs.set("target", code.value.trim());
+        if (!code.value.trim()) {
+          target.value = "";
+          custom.hidden = true;
+        }
+      });
+
+      const engines = document.querySelectorAll("#recognizer, #translator");
       function update() {
         let external = false;
         for (const select of engines) {
@@ -97,12 +162,12 @@
         document.getElementById("privacy").hidden = !external;
       }
       for (const select of engines) {
-        window.iina.preferences.get(select.id, value => {
+        prefs.get(select.id, value => {
           select.value = value;
           update();
         });
         select.addEventListener("change", () => {
-          window.iina.preferences.set(select.id, select.value);
+          prefs.set(select.id, select.value);
           update();
         });
       }

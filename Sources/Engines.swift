@@ -42,7 +42,7 @@ final class ExternalEngine {
             response.append(part)
         }
         let result = try JSONDecoder().decode([String: String].self, from: response)
-        if let error = result["error"] { throw Failure(String(error.prefix(200))) }
+        if let error = result["error"] { throw Failure("External engine: {0}", String(error.prefix(200))) }
         guard let text = result["text"] else { throw Failure("External engine reply has no text.") }
         return text
     }
@@ -107,17 +107,34 @@ final class Engines {
         case .installed:
             return TranslationSession(installedSource: from, target: to)
         case .supported:
-            throw Failure("Download \(source) and \(target.tag) in System Settings > General > Language & Region > Translation Languages.")
+            throw TranslationError.notInstalled
         default:
-            throw Failure("Apple Translation does not support \(source) to \(target.tag). Select an external engine.")
+            throw TranslationError.unsupportedLanguagePairing
         }
     }
 
     func translate(_ text: String, source: String) async throws -> String {
         switch job.translator {
         case "apple":
-            if session == nil { session = try await appleSession(source: source) }
-            return try await session!.translate(text).targetText
+            var retried = false
+            while true {
+                do {
+                    if session == nil { session = try await appleSession(source: source) }
+                    return try await session!.translate(text).targetText
+                } catch TranslationError.internalError where !retried {
+                    // Retry just this cue in a fresh on-device session.
+                    retried = true
+                    session = nil
+                } catch TranslationError.notInstalled {
+                    throw Failure("Download {0} and {1} in System Settings > General > Language & Region > Translation Languages.", source, target.tag)
+                } catch TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedSourceLanguage,
+                        TranslationError.unsupportedTargetLanguage {
+                    throw Failure("Apple Translation does not support {0} to {1}. Select an external engine.", source, target.tag)
+                } catch let error as TranslationError {
+                    throw Failure("Apple Translation failed ({0} to {1}). {2}", source, target.tag,
+                                  error.failureReason ?? error.localizedDescription)
+                }
+            }
         case "external":
             if translator == nil { translator = try ExternalEngine(path: job.translatorPath) }
             return try translator!.request(["source": source, "target": target.tag, "text": text])

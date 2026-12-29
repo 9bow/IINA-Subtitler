@@ -1,5 +1,7 @@
 # IINA Subtitler
 
+English | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文](README.zh.md)
+
 Open a local video in IINA to generate a translated UTF-8 SRT from its selected audio track. Apple Speech and Apple Translation are the default engines. The plugin identifies the spoken language locally, skips matching languages, and loads subtitles while it works.
 
 ## Install
@@ -7,18 +9,24 @@ Open a local video in IINA to generate a translated UTF-8 SRT from its selected 
 1. Use macOS 26 or later and an IINA release with plugins. Validation used IINA 1.5.2, macOS 26.5.1 and Apple Silicon. The helper includes arm64 and x86_64 code. Apple Speech availability depends on the device and source language.
 2. Install FFmpeg if needed, for example with `brew install ffmpeg`. The helper checks `/opt/homebrew/bin/ffmpeg` and `/usr/local/bin/ffmpeg`. A custom path is available in preferences.
 3. Download the `.iinaplgz` and its `.sha256` from the [latest release](https://github.com/9bow/IINA-Subtitler/releases/latest). The source archives omit the compiled helper and models. Verify the checksum in the download folder, then open the package with IINA or install it from **Settings > Plugins**. Enable IINA Subtitler.
-4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Leave **Translate to** empty for the first macOS preferred language or enter a code such as `ko`, `en`, `ja` or `zh-Hant`. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
+4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Choose the interface and subtitle languages independently. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
 5. Open a video. If the speech model is missing, choose **Download Apple Speech model and resume** in the Plugin menu. This explicitly requests Apple's download for the detected source language. For a language unsupported by Apple Speech, choose **Whisper Base (local)**. Install the required translation languages under System Settings > General > Language & Region > Translation Languages.
 
-The helper is ad hoc signed and has no Developer ID notarization. For version 1.0.2, use `shasum -a 256 -c IINA-Subtitler-1.0.2-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+The helper is ad hoc signed and has no Developer ID notarization. For version 1.1.0, use `shasum -a 256 -c IINA-Subtitler-1.1.0-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+
+## Languages
+
+- **Interface language** changes the settings page, Plugin menu, progress and built-in error messages. Choose English (default), 한국어, 日本語 or 简体中文. Reopen the Plugin menu to see updated titles. Switching the interface leaves subtitle jobs and saved progress alone. IINA controls its own window titles and plugin listing. System and external engine diagnostics can retain their original language.
+- **Translate to** defaults to **System language**, the first preferred language in macOS. Choose English, Korean, Japanese, Chinese (Simplified) or Chinese (Traditional). **Other language** accepts a language code such as `fr` or `pt-BR` for other supported targets. Existing custom codes are preserved.
+- **Audio** is detected automatically. The four languages support translation in both directions with the required models. Chinese speech is detected as `zh`. Both Chinese writing systems count as a match for Chinese audio, so the plugin skips it for either Chinese target. Translating a different language into Chinese uses separate files for the two scripts. See the [four-language checks](docs/validation.md#four-language-checks).
 
 ## Playback and recovery
 
 - **Generate or resume subtitles** applies current preferences to the open video. Automatic processing can be disabled independently. **Show subtitle progress** displays the current status and **Stop and keep progress** stops background work.
 - The helper streams the selected local audio input through FFmpeg, including a selected local external track. It uses mpv's FFmpeg stream index, with the audio ordinal as a fallback. The player can continue playing. Audio goes directly from the file to the helper, with no system audio capture or microphone access.
 - Silero VAD detects speech in bounded windows. A bundled multilingual Whisper Base model identifies the spoken language from the first speech-bearing window. Apple's SpeechTranscriber needs an input locale. With the default settings, Whisper supplies the language code and Apple performs transcription. Region variants of the same language are treated as a match. No SRT is generated for a match or for silence.
-- If a quiet window contains a signal but no detected speech, the detector tries once more at four times the amplitude when there is enough headroom. Recognition and playback use the original signal.
-- For English speech and Korean subtitles, version 1.0.2 prefers Apple Translation's low-latency strategy on macOS 26.4 or later when its language packs are installed. Other pairs and older systems keep the system strategy. See the [translation comparison](docs/translation.md) and [optional MLX worker](docs/engines.md#mlx-translation-on-apple-silicon).
+- The detector retries quiet gaps of at least one second and windows with no detected speech, using up to 16 times the amplitude when there is enough headroom. Recognition and playback use the original signal.
+- For English speech and Korean subtitles, the plugin prefers Apple Translation's low-latency strategy on macOS 26.4 or later when its language packs are installed. Other pairs and older systems keep the system strategy. See the [translation comparison](docs/translation.md) and [optional MLX worker](docs/engines.md#mlx-translation-on-apple-silicon).
 - Brief pauses up to 300 ms can stay within one phrase when the combined duration is at most 7.2 seconds. The built-in recognizers get up to 350 ms of extra audio on either side of an utterance. This context does not extend the subtitle or its recorded time range. External speech workers receive only the detected speech interval.
 - A work file such as `Movie.Subtitler-<id>.ko-wip-.srt` appears after the first translated cue. Each completed section is saved with its media time. Seeking prioritizes the new position and leaves holes for later processing. Closing the window, switching files, switching audio tracks or quitting IINA preserves completed work. An interrupted utterance may be retried.
 - Reopening the same video with the same inputs and settings restores its cues and fills only unfinished intervals, including gaps before a seek. Saved cues keep their times and text. Speech detection can split the remaining audio differently when it restarts at a gap. Completion renames the work file to `Movie.Subtitler-<id>.ko.srt`. An existing final file is reused. Other subtitle files keep their original names and contents.
@@ -48,7 +56,7 @@ See the [engine comparison and validation notes](docs/validation.md), [worker pr
 
 ## Releases
 
-Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.0.2 scripts/package-release.sh` for version 1.0.2 and writes the installer and checksum to `.build/release/`.
+Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.1.0 scripts/package-release.sh` for version 1.1.0 and writes the installer and checksum to `.build/release/`.
 
 The manual [Build Release workflow](.github/workflows/release.yml) follows [OST's release workflow](https://github.com/9bow/OST/blob/main/.github/workflows/release.yml). By default it tests and packages on macOS and retains the artifacts for seven days. To create a new GitHub release, dispatch it against the pushed version tag with `gh workflow run release.yml --ref vX.Y.Z -f publish=true`. Only the publishing job has write access. It checks the checksum and requires an existing tag that matches the manifest. Pushing a branch or tag alone does not run the workflow.
 

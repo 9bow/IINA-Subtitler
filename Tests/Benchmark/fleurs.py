@@ -8,8 +8,10 @@ import urllib.request
 
 ROOT = "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data"
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--translation", nargs="?", const=2, type=int, metavar="BATCHES",
-                    help="Generate batches of 60 English recordings with Korean references (default 2).")
+mode = parser.add_mutually_exclusive_group()
+mode.add_argument("--translation", nargs="?", const=2, type=int, metavar="BATCHES",
+                  help="Generate batches of 60 English recordings with Korean references (default 2).")
+mode.add_argument("--languages", action="store_true", help="Select two short recordings per language for languages.py.")
 parser.add_argument("--split", choices=["test", "dev"], default="test")
 args = parser.parse_args()
 batches = args.translation
@@ -18,6 +20,9 @@ if parallel and batches < 1:
     parser.error("Choose at least one batch.")
 languages = [("en_us", "en"), ("ko_kr", "ko"), ("ja_jp", "ja"), ("cmn_hans_cn", "zh")]
 count = 60 * batches if parallel else 60
+limit = 10 if parallel else 12
+if args.languages:
+    count, limit = 2, 6.8
 if parallel:
     with urllib.request.urlopen(f"{ROOT}/ko_kr/{args.split}.tsv", timeout=60) as response:
         korean = {r[0]: r[2] for r in (line.decode().strip().split("\t") for line in response)}
@@ -44,7 +49,7 @@ for name, language in languages:
                 ["ffmpeg", "-v", "error", "-f", "wav", "-i", "pipe:0", "-ar", "16000",
                  "-ac", "1", "-f", "f32le", "pipe:1"], input=archive.extractfile(entry).read())
             seconds = len(pcm) / 64000
-            if not 3 <= seconds <= (10 if parallel else 12):
+            if not 3 <= seconds <= limit:
                 continue
             seen.add(row[0])
             path = directory / f"{len(clips):03}.raw"

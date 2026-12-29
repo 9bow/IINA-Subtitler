@@ -1,10 +1,58 @@
 # Validation and engine choice
 
-The [English-to-Korean comparison](translation.md) covers Apple Translation strategies, MLX models and the 1.0.2 changes. The results below document the earlier speech experiments and installed releases.
+The [English-to-Korean comparison](translation.md) covers Apple Translation strategies, MLX models and the 1.0.2 changes. The four-language checks below cover 1.1.0.
 
 Apple Speech is the default. It had the lowest Korean error rates in this sample. For Mandarin, Apple and MLX Turbo differed by 0.11 percentage points in character error rate (CER), and Apple finished a typical warm clip about 2.8 times faster. MLX Turbo had better English word error rate (WER) and Japanese CER, with higher latency. MLX Base was the fastest warm engine with larger error rates, particularly outside English.
 
 The rule used before measuring was to prefer speed when all applicable error rates differed by at most one absolute percentage point. This is a practical threshold. No statistical equivalence test was performed. There is one default across languages. The plugin lets the user choose a different engine.
+
+## Four-language checks
+
+The 1.1.0 tests used English, Korean, Japanese and Mandarin recordings from the [pinned FLEURS test set](https://huggingface.co/datasets/google/fleurs/tree/70bb2e84b976b7e960aa89f1c648e09c59f894dd). Each 16-second MKV contained the first two distinct recordings between 3 and 6.8 seconds for one language, with one second of leading silence per eight-second slot. FFmpeg wrote mono 16 kHz PCM without language tags. The audio and reference transcripts stay out of the repository.
+
+We unpacked the installer, ran the helper with Apple Speech and tested every combination of the four spoken languages and five subtitle choices. English, Japanese and Korean each have four translation targets, including both Chinese scripts. Mandarin has three. Matching speech returned `same` without an SRT in all five cases per engine, including both Chinese targets for Mandarin. The 15 translated files per engine each contained two ordered, non-overlapping cues in the expected writing system. We inspected the Chinese outputs separately for Simplified and Traditional characters. The optional MLX run used the [HY-MT 1.5 7B worker](engines.md#mlx-translation-on-apple-silicon). The other MLX snapshots were evaluated for English to Korean only.
+
+| Translation engine | Files with two cues | Same-language skips | Median helper time per 16-second file |
+| --- | ---: | ---: | ---: |
+| Apple Translation | 15/15 | 5/5 | 0.794 s |
+| MLX HY-MT 1.5 7B 4-bit | 15/15 | 5/5 | 4.325 s |
+
+The median covers one run of each translated pair, from starting the helper to process exit. It includes decoding, detection, transcription, translation, output and starting a fresh external model process for each MLX video. It excludes the five skips and IINA display time. An earlier run before the Apple retry change gave 0.80 s and 4.28 s respectively. These are short-file timings on a single Mac. The [larger English-to-Korean comparison](translation.md) measures translation separately.
+
+These short runs check routing, output and timing. They cannot establish equivalent translation quality. For example, Apple Speech misheard the Korean word for "today" as "one day". HY-MT rendered cabbage as onion in a Traditional Chinese cue. In an early Japanese run, loud speech hid the beginning of a quieter speaker's next sentence across a 12-second boundary. Retrying quiet gaps, joining adjacent detections and retaining context at the boundary restored the missing reference to a yacht on islands and lakes. Five 36-second controls containing silence, white noise, pink noise, brown noise or a constant tone produced no captions.
+
+During a separate repeat before the retry change, one call returned Apple's generic "Unable to Translate" diagnostic. The same input worked on repeat. This message alone does not identify the underlying error. The helper now creates one fresh session for the same cue only for [TranslationError.internalError](https://developer.apple.com/documentation/translation/translationerror/internalerror). Missing packs and unsupported languages have separate instructions. A persistent error leaves the cue unfinished. A test with injected errors verified two attempts for an internal failure and one for unsupported languages, missing assets and cancellation.
+
+The settings test used a temporary WebKit host with a simulated IINA preferences bridge at widths 290, 320, 380, 480 and 560 pixels. We checked all four interfaces, preservation of a saved `fr-CA` target, both Chinese targets, the system default and external worker warnings. The JavaScript tests compare all settings, player strings and Swift failure templates with the translation catalog, including numbered placeholders. They switch languages during an active job and verify that its request remains unchanged. A JavaScriptCore host loaded the packaged scripts and checked all four menu languages and the English fallback.
+
+To repeat, install the four speech and translation languages and run the following from the checkout. The second helper run needs a local MLX launcher. Inspect the printed captions for meaning and script. The automated checks verify timing, cue count, skips and broad character ranges.
+
+```sh
+root="$PWD"
+work=$(mktemp -d /private/tmp/subtitler-languages.XXXXXXXX)
+unzip -q dist/IINA-Subtitler.iinaplgz -d "$work/plugin"
+cd "$work"
+python3 "$root/Tests/Benchmark/fleurs.py" --languages
+python3 "$root/Tests/Benchmark/languages.py" "$work/plugin/bin/subtitler"
+python3 "$root/Tests/Benchmark/languages.py" "$work/plugin/bin/subtitler" --worker /absolute/path/to/run-hy-mt-7b
+```
+
+### Recognition across detection windows
+
+For a separate end-to-end transcription check we ran 1.0.2 and 1.1.0 with the latter carrying 350 ms of onset context across detection windows. Each language had 60 recordings from the FLEURS test split and 60 more from the dev split. We compared the first split while adjusting boundaries, then checked the chosen setting on the second split. Every recording had at least one cue in both runs. The helper extracted from the final installer reproduced all 480 transcripts from the 350 ms trial. Lower error rates are better.
+
+| Language and metric | Test, 1.0.2 | Test, 1.1.0 | Dev, 1.0.2 | Dev, 1.1.0 | Combined, 1.0.2 | Combined, 1.1.0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| English WER | 9.15% | 7.36% | 11.22% | 7.94% | 10.18% | 7.65% |
+| English CER | 4.61% | 3.56% | 6.46% | 3.88% | 5.53% | 3.72% |
+| Korean WER | 13.33% | 13.33% | 16.86% | 17.16% | 15.08% | 15.23% |
+| Korean CER | 5.52% | 5.39% | 5.31% | 5.35% | 5.42% | 5.37% |
+| Japanese CER | 7.83% | 7.83% | 5.23% | 5.23% | 6.54% | 6.54% |
+| Mandarin CER | 8.26% | 8.53% | 8.11% | 8.17% | 8.18% | 8.35% |
+
+The largest improvement was in English. Some individual utterances lost accuracy, and the pooled Mandarin CER and Korean WER rose slightly. We kept the 350 ms context because it recovered the quiet Japanese example, improved English on both splits and kept every other change within one percentage point. The split comparison is descriptive. A clip can contain multiple cues, and number formatting can change the edit count.
+
+To reproduce the inputs, use `fleurs.py` and `fleurs.py --split dev` in separate directories. For each language and split, concatenate the 60 clips into one MKV with 14-second slots. Each slot starts with one second of silence and ends with zero padding. Use 16 kHz mono PCM and run Apple Speech with a local echo worker (`/bin/cat`) for translation. This preserves the source text. Choose English as the target for Korean speech and Korean for the other tracks. Assign SRT cues to slots by midpoint, join each slot's text with spaces and apply [the scoring functions](../Tests/Benchmark/score.py). Combined scores divide total edits by total reference words or characters across both splits.
 
 ## Speech recognition measurements
 
@@ -33,7 +81,7 @@ The engines ran sequentially with the same source language and input clips. The 
 
 - WER and CER are summed Levenshtein edit distances divided by total reference length. Scoring applies Unicode NFKC and case folding, keeping letters, marks, numbers and spaces. WER uses whitespace tokens, so Korean spacing counts. CER ignores spaces. Japanese and Mandarin are scored by CER because word boundaries cannot reliably be read from spaces. There is no numeric spelling or script conversion.
 - Restart is the median time to transcribe the first clip across three fresh processes after previous runs. Warm is the median for clips 2 through 60 in one process. The real-time factor (RTF) is total processing time divided by total audio duration for those 59 clips. Lower is better. The very first English MLX Base call took 33.65 seconds, including initial Python and model setup. Startup is highly cache dependent.
-- In a separate check, Silero VAD followed by Whisper language detection matched the reference language for 60/60 clips in each language. The clips are short, single-language read speech. This result does not estimate accuracy for multilingual movies, music, very short introductions or noisy dialogue. Translation quality is outside the scope of WER and CER.
+- Silero VAD followed by Whisper language detection matched the reference language for 60/60 clips in each language. Repeating the check with the 1.1.0 detector yielded the same 240/240 result. The clips are short, single-language read speech. This result does not estimate accuracy for multilingual movies, music, very short introductions or noisy dialogue. Translation quality is outside the scope of WER and CER.
 
 ## IINA playback and Korean translation
 
@@ -128,7 +176,7 @@ To measure recognition including segmentation, create a fresh pair of videos, ke
 
 ## Automated and host checks
 
-The twelve native tests unpack the archive, verify both Mach-O architectures, create temporary multi-track MKVs, and run the packaged helper. The test speech track deliberately carries an incorrect language tag. Tests cover silence, language matching, playback seeks, closing and reopening, a same-volume rename, forced termination, a missing temporary SRT, an existing user subtitle, a blocked output path, failure and retry, a short external audio input and actual English-to-Korean inference with both built-in recognizers. The Apple resume test kills the process after a seek and checks that every saved cue survives in the final SRT. With a 22-second audio offset and processing starting at 10 seconds, the first cue fell within 300 ms of the expected time.
+The thirteen native tests unpack the archive, verify both Mach-O architectures, create temporary multi-track MKVs, and run the packaged helper. The test speech track deliberately carries an incorrect language tag. Tests cover silence, quiet and loud speakers in one window, language matching, playback seeks, closing and reopening, a same-volume rename, forced termination, a missing temporary SRT, an existing user subtitle, a blocked output path, failure and retry, a short external audio input and actual English-to-Korean inference with both built-in recognizers. The Apple resume test kills the process after a seek and checks that every saved cue survives in the final SRT. With a 22-second audio offset and processing starting at 10 seconds, the first cue fell within 300 ms of the expected time.
 
 JavaScript tests exercise IINA events, subtitle selection and cancellation during rapid track changes and seeks. The tests include a delayed timer registration case modeled on [IINA's timer implementation](https://github.com/iina/iina/blob/v1.5.2/iina/JavascriptPolyfill.swift). Swift checks include 997 nonsequential positions and SRT ordering.
 

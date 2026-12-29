@@ -48,7 +48,7 @@ An external translation worker can use the same protocol with its own local mode
 
 ## MLX translation on Apple Silicon
 
-The [translation worker](../examples/mlx_translate_worker.py) handles English speech and Korean subtitles. It uses a local MLX LM checkpoint, runs offline and keeps the model loaded for the job. It rejects other language pairs. Apple Speech remains available as the recognizer.
+The [translation worker](../examples/mlx_translate_worker.py) translates between English, Korean, Japanese and Chinese, including Simplified and Traditional Chinese output. It uses a local MLX LM checkpoint, runs offline and keeps the model loaded for the job. Apple Speech remains available as the recognizer. The worker accepts regional variants of the four languages. For example, macOS sends `zh` for Simplified Chinese and `zh-TW` for Traditional Chinese. Unsupported languages return an error. The [four-language checks](validation.md#four-language-checks) used HY-MT 1.5 7B.
 
 These commands prepare a separate environment and a pinned 4-bit HY-MT 1.5 7B model. The weights alone take about 4.2 GB. Review the model's terms before downloading. No MLX weights or Python environment are included in the plugin.
 
@@ -61,7 +61,7 @@ python3.12 -m venv --copies .build/mt-env
   --local-dir .build/mt-hy7
 ```
 
-Save the following as an executable script with your absolute project path. In IINA, choose **External program / MLX** for translation, enter the absolute script path under **Text worker** and set **Translate to** to `ko`. Each request contains one source cue and the language codes. The worker receives no audio, previous cues or reference translation.
+Save the following as an executable script with your absolute project path. In IINA, choose **External program / MLX** for translation, enter the absolute script path under **Text worker** and choose **Translate to** (for example, **Korean**). Each request contains one source cue and the language codes. The worker receives no audio, previous cues or reference translation.
 
 ```sh
 #!/bin/sh

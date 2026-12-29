@@ -8,12 +8,12 @@ struct AppleSpeech {
     init(source: String, install: Bool = false) async throws {
         guard SpeechTranscriber.isAvailable,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: source)) else {
-            throw Failure("Apple Speech does not support \(source) on this Mac. Select Whisper in preferences.")
+            throw Failure("Apple Speech does not support {0} on this Mac. Select Whisper in preferences.", source)
         }
         let module = SpeechTranscriber(locale: locale, preset: .transcription)
         if !(await SpeechTranscriber.installedLocales.contains { $0.identifier == locale.identifier }) {
             guard install else {
-                throw Failure("Missing \(locale.identifier) model. Choose Download Apple Speech model and resume in the Plugin menu.")
+                throw Failure("Missing {0} model. Choose Download Apple Speech model and resume in the Plugin menu.", locale.identifier)
             }
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
                 try await request.downloadAndInstall()

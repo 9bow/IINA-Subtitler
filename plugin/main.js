@@ -1,6 +1,11 @@
 "use strict";
 
 const { core, event, file, menu, mpv, preferences, utils } = iina;
+const { translate } = require("./strings.js");
+
+function text(template, ...args) {
+  return translate(preferences.get("uiLanguage"), template, ...args);
+}
 
 // IINA evaluates the entry with its file URL, including when installed under a renamed folder.
 const entry = new Error().sourceURL;
@@ -13,7 +18,8 @@ let pending = null;
 let active = null;
 let attached = null;
 let openedAt = 0;
-let summary = "Open a local video to begin.";
+// Resolve status text when the menu is used, including after a language change.
+let summary = () => text("Open a local video to begin.");
 
 function localPath(path) {
   if (!path) return null;
@@ -113,30 +119,33 @@ function stop() {
   removeTemporary(job.status);
 }
 
-function fail(job, message) {
+function fail(job, message, failure) {
   if (job !== active) return;
   stop();
-  summary = "Subtitler: " + message;
-  iina.console.log(summary);
-  core.osd(summary);
+  summary = () => "Subtitler: " + (failure ? text(failure.template, ...failure.arguments) : message);
+  const detail = summary();
+  iina.console.log(detail);
+  core.osd(detail);
 }
 
 function refresh(job) {
   if (job !== active || !file.exists(job.status)) return;
   const status = JSON.parse(file.read(job.status, {}));
   if (status.state === "error") {
-    fail(job, status.message);
+    fail(job, status.message, status.failure);
     return;
   }
   if (status.state === "same") {
-    summary = "The spoken language matches the target.";
+    summary = () => text("The spoken language matches the target.");
   } else if (status.state === "complete") {
-    summary = status.path ? "Subtitles ready: " + status.path : "No speech found.";
+    summary = () => status.path ? text("Subtitles ready: {0}", status.path) : text("No speech found.");
   } else {
     const percent = Math.floor(status.completed / job.request.duration * 100);
-    summary = "Subtitler: " + percent + "% processed, " + status.count + " subtitles";
+    summary = () => text("Subtitler: {0}% processed, {1} subtitles", percent, status.count);
   }
-  display(job, status);
+  // A new target can match the audio even while an older translation is attached.
+  if (status.state !== "running" && !status.path) detach();
+  else display(job, status);
   if (status.state !== "running") stop();
 }
 
@@ -144,8 +153,8 @@ function start(manual, installSpeech) {
   if (!manual && (!loaded || !preferences.get("automatic"))) return;
   const media = selection();
   if (!media) {
-    summary = "Select an audio track in a local video.";
-    if (manual) core.osd(summary);
+    summary = () => text("Select an audio track in a local video.");
+    if (manual) core.osd(summary());
     return;
   }
   loaded = true;
@@ -165,7 +174,7 @@ function start(manual, installSpeech) {
   const control = "@tmp/subtitler-" + Date.now() + "-" + Math.random().toString(36).slice(2) + ".json";
   const job = { request, control, status: control + ".status", initialSID: mpv.getString("sid"), count: -1 };
   active = job;
-  summary = "Detecting spoken language...";
+  summary = () => text("Detecting spoken language...");
   let ticks = 0;
   try {
     file.write(control, JSON.stringify(request));
@@ -184,7 +193,7 @@ function start(manual, installSpeech) {
         return;
       }
       refresh(job);
-      if (active === job) fail(job, "Helper exited unexpectedly (" + result.status + ").");
+      if (active === job) fail(job, null, { template: "Helper exited unexpectedly ({0}).", arguments: [result.status] });
     }).catch(error => fail(job, String(error)));
   } catch (error) { fail(job, String(error)); }
 }
@@ -206,7 +215,7 @@ function closeFile() {
   openedAt = 0;
   stop();
   attached = null;
-  summary = "Open a local video to begin.";
+  summary = () => text("Open a local video to begin.");
 }
 
 event.on("mpv.file-loaded", () => {
@@ -239,16 +248,26 @@ event.on("mpv.seek", () => {
 for (const name of ["mpv.start-file", "mpv.end-file", "mpv.shutdown", "iina.window-will-close"]) {
   event.on(name, closeFile);
 }
-menu.addItem(menu.item("Generate or resume subtitles", () => schedule(true)));
-menu.addItem(menu.item("Download Apple Speech model and resume", () => {
-  if (preferences.get("recognizer") === "apple") schedule(true, true);
-  else core.osd("Select Apple Speech in Subtitler preferences first.");
-}));
-menu.addItem(menu.item("Show subtitle progress", () => core.osd(summary)));
-menu.addItem(menu.item("Stop and keep progress", () => {
-  if (active || pending !== null) {
-    stop();
-    summary = "Stopped. Completed sections are saved.";
-    core.osd(summary);
-  }
-}));
+
+let menuLanguage;
+function updateMenu() {
+  const language = preferences.get("uiLanguage") || "en";
+  if (menuLanguage === language) return;
+  if (menuLanguage) menu.removeAllItems();
+  menuLanguage = language;
+  menu.addItem(menu.item(text("Generate or resume subtitles"), () => schedule(true)));
+  menu.addItem(menu.item(text("Download Apple Speech model and resume"), () => {
+    if (preferences.get("recognizer") === "apple") schedule(true, true);
+    else core.osd(text("Select Apple Speech in Subtitler preferences first."));
+  }));
+  menu.addItem(menu.item(text("Show subtitle progress"), () => core.osd(summary())));
+  menu.addItem(menu.item(text("Stop and keep progress"), () => {
+    if (active || pending !== null) {
+      stop();
+      summary = () => text("Stopped. Completed sections are saved.");
+      core.osd(summary());
+    }
+  }));
+}
+updateMenu();
+event.on("iina.menu-update", updateMenu);

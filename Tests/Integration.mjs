@@ -90,6 +90,7 @@ const times = srt => Array.from(srt.matchAll(/^(\d\d):(\d\d):(\d\d),(\d{3}) --> 
   ([, h, m, s, ms]) => +h * 3600 + +m * 60 + +s + +ms / 1000);
 
 test("the package contains executable, signed universal binaries", () => {
+  assert.equal(read(path.join(plugin, "strings.js")), read("plugin/strings.js"));
   for (const filename of [helper, path.join(plugin, "bin/libwhisper.dylib")]) {
     execFileSync("codesign", ["--verify", "--all-architectures", "--strict", filename]);
     execFileSync("lipo", [filename, "-verify_arch", "arm64", "x86_64"]);
@@ -115,13 +116,16 @@ test("quiet speech is detected after normal speech without captioning trailing s
   const speech = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
   const audio = new Float32Array(36 * 16000);
   audio.set(speech, 1200 * 16);
-  audio.set(speech.map(value => value * 0.0005), 12700 * 16);
+  const soft = speech.map(value => value * 0.0005);
+  // Check both a loud and quiet speaker in one window and a quiet speaker alone.
+  audio.set(soft, 7900 * 16);
+  audio.set(soft, 17500 * 16);
   execFileSync("ffmpeg", ["-v", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "pipe:0",
     "-t", "36", "-c:a", "pcm_s16le", pathToAudio], { input: Buffer.from(audio.buffer) });
   const result = await launch("quiet", { audio: pathToAudio, stream: "0:0", duration: 36000 }).wait();
-  assert.equal(result.count, 2);
-  const [normal, quiet] = times(read(result.path));
-  assert.ok(normal < 6 && quiet > 12 && quiet < 18);
+  const [normal, quiet, later] = times(read(result.path));
+  assert.equal(result.count, 3, read(result.path));
+  assert.ok(normal < 6 && quiet > 7 && quiet < 9 && later > 17 && later < 19, read(result.path));
 });
 
 test("a seek, player close and reopen preserve completed islands and fill only missing audio", async () => {
@@ -159,9 +163,11 @@ test("a seek, player close and reopen preserve completed islands and fill only m
 test("failed decoding or translation never produces a completed subtitle", async () => {
   const invalid = await launch("invalid", { stream: "0:99" }).wait(1);
   assert.equal(invalid.state, "error");
+  assert.equal(invalid.failure.template, invalid.message);
   fs.writeFileSync(worker + ".fail", "");
   const failed = await launch("retry").wait(1);
   assert.match(failed.message, /Intentional failure/);
+  assert.deepEqual(failed.failure, { template: "External engine: {0}", arguments: ["Intentional failure"] });
   fs.unlinkSync(worker + ".fail");
   assert.equal(fs.existsSync(path.join(root, "retry/output")), false);
   assert.equal((await launch("retry").wait()).count, 5);

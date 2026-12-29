@@ -3,7 +3,8 @@ import Foundation
 @main
 struct ProgressTests {
     static func main() throws {
-        for (input, expected) in [("en-GB", "en"), ("eng", "en"), ("kor", "ko"), ("ko_KR", "ko"), ("ja-JP", "ja")] {
+        for (input, expected) in [("en-GB", "en"), ("eng", "en"), ("kor", "ko"), ("ko_KR", "ko"),
+                                  ("ja-JP", "ja"), ("zh-Hans", "zh"), ("zh-Hant", "zh")] {
             let language = try Language(input)
             precondition(language.code == expected)
         }
@@ -11,6 +12,11 @@ struct ProgressTests {
             precondition((try? Language(invalid)) == nil)
         }
         let system = try Language("")
+        let simplified = try Language("zh-Hans")
+        let traditional = try Language("zh-Hant")
+        precondition(simplified.tag != traditional.tag)
+        precondition(Locale.Language(identifier: simplified.tag).script?.identifier == "Hans")
+        precondition(Locale.Language(identifier: traditional.tag).script?.identifier == "Hant")
         let preferred = try Language(Locale.preferredLanguages.first!)
         precondition(system.tag == preferred.tag)
         precondition(Cue.time(3_661_007) == "01:01:01,007")

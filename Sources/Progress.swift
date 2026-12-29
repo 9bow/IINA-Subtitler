@@ -1,10 +1,22 @@
 import Foundation
 import CryptoKit
 
-struct Failure: LocalizedError {
-    let message: String
-    init(_ message: String) { self.message = message }
-    var errorDescription: String? { message }
+// Keep the English diagnostic for CLI clients. IINA translates the template
+// at display time, independently of the language of the subtitle job.
+struct Failure: LocalizedError, Encodable {
+    let template: String
+    let arguments: [String]
+
+    init(_ template: String, _ arguments: String...) {
+        self.template = template
+        self.arguments = arguments
+    }
+
+    var errorDescription: String? {
+        arguments.enumerated().reduce(template) { text, argument in
+            text.replacingOccurrences(of: "{\(argument.offset)}", with: argument.element)
+        }
+    }
 }
 
 struct Job: Decodable {
@@ -34,7 +46,7 @@ struct Language {
         let locale = Locale.Language(identifier: input)
         guard input.range(of: #"^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$"#, options: .regularExpression) != nil,
               let base = locale.languageCode, base.isISOLanguage, base.identifier != "und" else {
-            throw Failure("Use a language code such as en, ko or ja.")
+            throw Failure("Use a language code such as en, ko, ja or zh-Hans.")
         }
         code = base.identifier
         tag = locale.minimalIdentifier

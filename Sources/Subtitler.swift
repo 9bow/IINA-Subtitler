@@ -7,6 +7,7 @@ struct Status: Encodable {
     let count: Int
     let completed: Int
     let message: String?
+    var failure: Failure?
 }
 
 final class Subtitler {
@@ -82,9 +83,13 @@ final class Subtitler {
 
                 // Keep the trailing audio for the next pass if a word may cross this window.
                 var consume = last ? length : length - 500
-                if !last, let tail = speech.last, tail.upperBound > consume, tail.lowerBound > 0 {
-                    consume = min(consume, tail.lowerBound)
-                    speech.removeLast()
+                if !last, let tail = speech.last, tail.upperBound > consume {
+                    // Carry the recognizer's onset context across the boundary without replaying a cue.
+                    let start = SpeechTiming.withContext(tail, within: 0..<length).lowerBound
+                    if start > 0 {
+                        speech.removeLast()
+                        consume = max(speech.last?.upperBound ?? 0, start)
+                    }
                 }
                 var through = cursor
                 if progress.source == nil && !speech.isEmpty {
@@ -162,7 +167,8 @@ struct Main {
             try await Subtitler(control: control, bin: bin).run()
         } catch {
             if FileManager.default.fileExists(atPath: control.path) {
-                let status = Status(state: "error", path: nil, count: 0, completed: 0, message: error.localizedDescription)
+                let status = Status(state: "error", path: nil, count: 0, completed: 0,
+                                    message: error.localizedDescription, failure: error as? Failure)
                 try? JSONEncoder().encode(status).write(to: control.appendingPathExtension("status"), options: .atomic)
                 exit(1)
             }

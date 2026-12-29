@@ -26,7 +26,7 @@ fetch https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.
 framework="$cache/build-apple/whisper.xcframework/macos-arm64_x86_64"
 unzip -oq "$cache/whisper-b5907-xcframework.zip" '*/macos-arm64_x86_64/whisper.framework/*' -d "$cache"
 
-cp plugin/{Info.json,main.js,preferences.html,THIRD-PARTY-NOTICES.txt} "$stage/"
+cp plugin/{Info.json,main.js,strings.js,preferences.html,THIRD-PARTY-NOTICES.txt} "$stage/"
 cp "$cache"/ggml-{base-q8_0,silero-v6.2.0}.bin "$stage/bin/"
 # Keep the archive free of symlinks and avoid any run-time dependency on a build path.
 cp "$framework/whisper.framework/Versions/A/whisper" "$stage/bin/libwhisper.dylib"
@@ -44,7 +44,7 @@ for file in "$stage/bin/libwhisper.dylib" "$stage/bin/subtitler"; do
 done
 
 cd "$stage"
-zip -q -X -1 - Info.json main.js preferences.html THIRD-PARTY-NOTICES.txt \
+zip -q -X -1 - Info.json main.js strings.js preferences.html THIRD-PARTY-NOTICES.txt \
   bin/{subtitler,libwhisper.dylib,ggml-base-q8_0.bin,ggml-silero-v6.2.0.bin} > "$root/dist/IINA-Subtitler.iinaplgz"
 cd "$root/dist"
 unzip -tq IINA-Subtitler.iinaplgz

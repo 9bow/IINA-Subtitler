@@ -76,11 +76,35 @@ final class VoiceDetector {
 
     func speech(in samples: [Float]) throws -> [Range<Int>] {
         let ranges = try detect(samples)
-        guard ranges.isEmpty else { return ranges }
-        // Retry quiet windows with 12 dB of headroom. Only VAD sees the extra gain.
-        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
-        guard peak > 0, peak < 0.25 else { return [] }
-        return try detect(samples.map { $0 * 4 })
+        // A louder speaker can hide quiet speech in the same window. Retry only
+        // uncovered audio with 12 to 24 dB of gain, bounded to avoid clipping.
+        // Recognition uses the original samples.
+        var result: [Range<Int>] = []
+        func append(_ range: Range<Int>) {
+            // A retry may recover just the beginning of an existing phrase.
+            if let previous = result.last, SpeechTiming.canJoin(previous, range) {
+                result[result.count - 1] = previous.lowerBound..<range.upperBound
+            } else {
+                result.append(range)
+            }
+        }
+        var cursor = 0
+        let end = samples.count / samplesPerMS
+        for range in ranges + [end..<end] {
+            if range.lowerBound - cursor >= 1000 || ranges.isEmpty {
+                let gap = samples[(cursor * samplesPerMS)..<(range.lowerBound * samplesPerMS)]
+                let peak = gap.reduce(Float(0)) { max($0, abs($1)) }
+                if peak > 0 && peak < 0.25 {
+                    let gain = min(16, 1 / peak)
+                    for quiet in try detect(gap.map { $0 * gain }) {
+                        append((cursor + quiet.lowerBound)..<(cursor + quiet.upperBound))
+                    }
+                }
+            }
+            if !range.isEmpty { append(range) }
+            cursor = range.upperBound
+        }
+        return result
     }
 
     private func detect(_ samples: [Float]) throws -> [Range<Int>] {
@@ -100,11 +124,7 @@ final class VoiceDetector {
             let start = max(0, Int(whisper_vad_segments_get_segment_t0(segments, index) * 10))
             let end = min(duration, Int(whisper_vad_segments_get_segment_t1(segments, index) * 10))
             guard start < end else { continue }
-            if let previous = ranges.last, SpeechTiming.canJoin(previous, start..<end) {
-                ranges[ranges.count - 1] = previous.lowerBound..<end
-            } else {
-                ranges.append(start..<end)
-            }
+            ranges.append(start..<end)
         }
         return ranges
     }
