@@ -45,3 +45,31 @@ exec "$root/.build/mlx-env/bin/python" "$root/examples/mlx_whisper_worker.py" "$
 For the larger model in the [comparison](validation.md), download `mlx-community/whisper-large-v3-turbo-q4` to a separate directory and use a different launcher path. The launcher path is part of the progress key. Changing the model behind an unchanged path can reuse an earlier translation.
 
 An external translation worker can use the same protocol with its own local model or service. Select it only if you trust its data handling, network use and cost policy. The bundled plugin makes no automatic fallback to a remote provider.
+
+## MLX translation on Apple Silicon
+
+The [translation worker](../examples/mlx_translate_worker.py) handles English speech and Korean subtitles. It uses a local MLX LM checkpoint, runs offline and keeps the model loaded for the job. It rejects other language pairs. Apple Speech remains available as the recognizer.
+
+These commands prepare a separate environment and a pinned 4-bit HY-MT 1.5 7B model. The weights alone take about 4.2 GB. Review the model's terms before downloading. No MLX weights or Python environment are included in the plugin.
+
+```sh
+python3.12 -m venv --copies .build/mt-env
+.build/mt-env/bin/python -m pip install mlx-lm==0.32.2 mlx==0.33.0 transformers==5.27.1
+.build/mt-env/bin/hf download mlx-community/HY-MT1.5-7B-4bit \
+  --revision 806395bf6a0be05660f5b44519152582c7336715 \
+  --include '*.json' '*.jinja' '*.safetensors' '*.model' 'merges.txt' \
+  --local-dir .build/mt-hy7
+```
+
+Save the following as an executable script with your absolute project path. In IINA, choose **External program / MLX** for translation, enter the absolute script path under **Text worker** and set **Translate to** to `ko`. Each request contains one source cue and the language codes. The worker receives no audio, previous cues or reference translation.
+
+```sh
+#!/bin/sh
+root="/absolute/path/to/IINA-Subtitler"
+export HF_HOME="$root/.build/mt-cache" PYTHONDONTWRITEBYTECODE=1
+exec "$root/.build/mt-env/bin/python" "$root/examples/mlx_translate_worker.py" "$root/.build/mt-hy7"
+```
+
+Use a separate launcher path and model folder for each [tested snapshot](translation.md). Each call has a 256-token limit. An empty or unfinished reply is retried once with a repetition penalty. If the retry fails, the plugin saves completed cues and leaves the current interval open. The smaller Qwen3 models sometimes returned English for a Korean request. Check the comparison before choosing a model.
+
+Reopen the file or choose **Generate or resume subtitles** after switching. A different worker path starts a separate subtitle job. Select **Apple Translation** to return to the built-in engine and its earlier progress.

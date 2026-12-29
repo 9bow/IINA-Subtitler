@@ -75,6 +75,15 @@ final class VoiceDetector {
     deinit { whisper_vad_free(context) }
 
     func speech(in samples: [Float]) throws -> [Range<Int>] {
+        let ranges = try detect(samples)
+        guard ranges.isEmpty else { return ranges }
+        // Retry quiet windows with 12 dB of headroom. Only VAD sees the extra gain.
+        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
+        guard peak > 0, peak < 0.25 else { return [] }
+        return try detect(samples.map { $0 * 4 })
+    }
+
+    private func detect(_ samples: [Float]) throws -> [Range<Int>] {
         let duration = samples.count / samplesPerMS
         if duration < 200 { return [] }
         var params = whisper_vad_default_params()

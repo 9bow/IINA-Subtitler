@@ -108,6 +108,22 @@ test("silence and a matching spoken language do not invoke external engines", as
   assert.equal(fs.readdirSync(root).some(f => f.endsWith(".srt")), false);
 });
 
+test("quiet speech is detected after normal speech without captioning trailing silence", async () => {
+  const pathToAudio = path.join(root, "Quiet.mka");
+  const bytes = execFileSync("ffmpeg", ["-v", "error", "-i", voice, "-ar", "16000", "-ac", "1",
+    "-t", "6", "-f", "f32le", "pipe:1"]);
+  const speech = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+  const audio = new Float32Array(36 * 16000);
+  audio.set(speech, 1200 * 16);
+  audio.set(speech.map(value => value * 0.0005), 12700 * 16);
+  execFileSync("ffmpeg", ["-v", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "pipe:0",
+    "-t", "36", "-c:a", "pcm_s16le", pathToAudio], { input: Buffer.from(audio.buffer) });
+  const result = await launch("quiet", { audio: pathToAudio, stream: "0:0", duration: 36000 }).wait();
+  assert.equal(result.count, 2);
+  const [normal, quiet] = times(read(result.path));
+  assert.ok(normal < 6 && quiet > 12 && quiet < 18);
+});
+
 test("a seek, player close and reopen preserve completed islands and fill only missing audio", async () => {
   const initial = calls();
   const job = launch("resume");

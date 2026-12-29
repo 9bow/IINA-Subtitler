@@ -1,5 +1,7 @@
 # Validation and engine choice
 
+The [English-to-Korean comparison](translation.md) covers Apple Translation strategies, MLX models and the 1.0.2 changes. The results below document the earlier speech experiments and installed releases.
+
 Apple Speech is the default. It had the lowest Korean error rates in this sample. For Mandarin, Apple and MLX Turbo differed by 0.11 percentage points in character error rate (CER), and Apple finished a typical warm clip about 2.8 times faster. MLX Turbo had better English word error rate (WER) and Japanese CER, with higher latency. MLX Base was the fastest warm engine with larger error rates, particularly outside English.
 
 The rule used before measuring was to prefer speed when all applicable error rates differed by at most one absolute percentage point. This is a practical threshold. No statistical equivalence test was performed. There is one default across languages. The plugin lets the user choose a different engine.

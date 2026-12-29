@@ -10,13 +10,15 @@ Open a local video in IINA to generate a translated UTF-8 SRT from its selected 
 4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Leave **Translate to** empty for the first macOS preferred language or enter a code such as `ko`, `en`, `ja` or `zh-Hant`. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
 5. Open a video. If the speech model is missing, choose **Download Apple Speech model and resume** in the Plugin menu. This explicitly requests Apple's download for the detected source language. For a language unsupported by Apple Speech, choose **Whisper Base (local)**. Install the required translation languages under System Settings > General > Language & Region > Translation Languages.
 
-The helper is ad hoc signed and has no Developer ID notarization. For version 1.0.1, use `shasum -a 256 -c IINA-Subtitler-1.0.1-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+The helper is ad hoc signed and has no Developer ID notarization. For version 1.0.2, use `shasum -a 256 -c IINA-Subtitler-1.0.2-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
 
 ## Playback and recovery
 
 - **Generate or resume subtitles** applies current preferences to the open video. Automatic processing can be disabled independently. **Show subtitle progress** displays the current status and **Stop and keep progress** stops background work.
 - The helper streams the selected local audio input through FFmpeg, including a selected local external track. It uses mpv's FFmpeg stream index, with the audio ordinal as a fallback. The player can continue playing. Audio goes directly from the file to the helper, with no system audio capture or microphone access.
 - Silero VAD detects speech in bounded windows. A bundled multilingual Whisper Base model identifies the spoken language from the first speech-bearing window. Apple's SpeechTranscriber needs an input locale. With the default settings, Whisper supplies the language code and Apple performs transcription. Region variants of the same language are treated as a match. No SRT is generated for a match or for silence.
+- If a quiet window contains a signal but no detected speech, the detector tries once more at four times the amplitude when there is enough headroom. Recognition and playback use the original signal.
+- For English speech and Korean subtitles, version 1.0.2 prefers Apple Translation's low-latency strategy on macOS 26.4 or later when its language packs are installed. Other pairs and older systems keep the system strategy. See the [translation comparison](docs/translation.md) and [optional MLX worker](docs/engines.md#mlx-translation-on-apple-silicon).
 - Brief pauses up to 300 ms can stay within one phrase when the combined duration is at most 7.2 seconds. The built-in recognizers get up to 350 ms of extra audio on either side of an utterance. This context does not extend the subtitle or its recorded time range. External speech workers receive only the detected speech interval.
 - A work file such as `Movie.Subtitler-<id>.ko-wip-.srt` appears after the first translated cue. Each completed section is saved with its media time. Seeking prioritizes the new position and leaves holes for later processing. Closing the window, switching files, switching audio tracks or quitting IINA preserves completed work. An interrupted utterance may be retried.
 - Reopening the same video with the same inputs and settings restores its cues and fills only unfinished intervals, including gaps before a seek. Completion renames the work file to `Movie.Subtitler-<id>.ko.srt`. An existing final file is reused. Other subtitle files keep their original names and contents.
@@ -32,7 +34,7 @@ Local, finite-duration videos are supported. Streaming URLs, DRM and live source
 
 ## Build and test
 
-Use a macOS 26 SDK with Swift, command line developer tools, Node.js for tests and FFmpeg for media tests.
+Use a macOS 26 SDK with Swift, command line developer tools, Node.js for tests and FFmpeg for media tests. Build with Swift 6.3 and the macOS 26.4 SDK or later for explicit translation strategy selection.
 
 ```sh
 ./scripts/build.sh
@@ -46,7 +48,7 @@ See the [engine comparison and validation notes](docs/validation.md), [worker pr
 
 ## Releases
 
-Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.0.1 scripts/package-release.sh` for version 1.0.1 and writes the installer and checksum to `.build/release/`.
+Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.0.2 scripts/package-release.sh` for version 1.0.2 and writes the installer and checksum to `.build/release/`.
 
 The manual [Build Release workflow](.github/workflows/release.yml) follows [OST's release workflow](https://github.com/9bow/OST/blob/main/.github/workflows/release.yml). By default it tests and packages on macOS and retains the artifacts for seven days. To create a new GitHub release, dispatch it against the pushed version tag with `gh workflow run release.yml --ref vX.Y.Z -f publish=true`. Only the publishing job has write access. It checks the checksum and requires an existing tag that matches the manifest. Pushing a branch or tag alone does not run the workflow.
 

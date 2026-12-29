@@ -92,21 +92,31 @@ final class Engines {
         }
     }
 
+    private func appleSession(source: String) async throws -> TranslationSession {
+        let from = Locale.Language(identifier: source)
+        let to = Locale.Language(identifier: target.tag)
+        #if compiler(>=6.3)
+        // Only the English-to-Korean pair was benchmarked. Keep Apple's default
+        // when the fast language packs are missing or the OS predates this API.
+        if #available(macOS 26.4, *), source == "en", target.code == "ko",
+           case .installed = await LanguageAvailability(preferredStrategy: .lowLatency).status(from: from, to: to) {
+            return TranslationSession(installedSource: from, target: to, preferredStrategy: .lowLatency)
+        }
+        #endif
+        switch await LanguageAvailability().status(from: from, to: to) {
+        case .installed:
+            return TranslationSession(installedSource: from, target: to)
+        case .supported:
+            throw Failure("Download \(source) and \(target.tag) in System Settings > General > Language & Region > Translation Languages.")
+        default:
+            throw Failure("Apple Translation does not support \(source) to \(target.tag). Select an external engine.")
+        }
+    }
+
     func translate(_ text: String, source: String) async throws -> String {
         switch job.translator {
         case "apple":
-            if session == nil {
-                let from = Locale.Language(identifier: source)
-                let to = Locale.Language(identifier: target.tag)
-                switch await LanguageAvailability().status(from: from, to: to) {
-                case .installed:
-                    session = TranslationSession(installedSource: from, target: to)
-                case .supported:
-                    throw Failure("Download \(source) and \(target.tag) in System Settings > General > Language & Region > Translation Languages.")
-                default:
-                    throw Failure("Apple Translation does not support \(source) to \(target.tag). Select an external engine.")
-                }
-            }
+            if session == nil { session = try await appleSession(source: source) }
             return try await session!.translate(text).targetText
         case "external":
             if translator == nil { translator = try ExternalEngine(path: job.translatorPath) }
