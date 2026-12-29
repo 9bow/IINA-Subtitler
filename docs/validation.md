@@ -14,10 +14,10 @@ We unpacked the installer, ran the helper with Apple Speech and tested every com
 
 | Translation engine | Files with two cues | Same-language skips | Median helper time per 16-second file |
 | --- | ---: | ---: | ---: |
-| Apple Translation | 15/15 | 5/5 | 0.794 s |
-| MLX HY-MT 1.5 7B 4-bit | 15/15 | 5/5 | 4.325 s |
+| Apple Translation | 15/15 | 5/5 | 0.881 s |
+| MLX HY-MT 1.5 7B 4-bit | 15/15 | 5/5 | 6.522 s |
 
-The median covers one run of each translated pair, from starting the helper to process exit. It includes decoding, detection, transcription, translation, output and starting a fresh external model process for each MLX video. It excludes the five skips and IINA display time. An earlier run before the Apple retry change gave 0.80 s and 4.28 s respectively. These are short-file timings on a single Mac. The [larger English-to-Korean comparison](translation.md) measures translation separately.
+The median covers one run of each translated pair, from starting the helper to process exit. It includes decoding, detection, transcription, translation, output and starting a fresh external model process for each MLX video. It excludes the five skips and IINA display time. IINA was playing an already subtitled video during the final helper run. An earlier build before the seek fix gave 0.794 s and 4.325 s respectively. All 30 translated texts per engine matched between runs. These are short-file timings on a single Mac and vary with system load. The [larger English-to-Korean comparison](translation.md) measures translation separately.
 
 These short runs check routing, output and timing. They cannot establish equivalent translation quality. For example, Apple Speech misheard the Korean word for "today" as "one day". HY-MT rendered cabbage as onion in a Traditional Chinese cue. In an early Japanese run, loud speech hid the beginning of a quieter speaker's next sentence across a 12-second boundary. Retrying quiet gaps, joining adjacent detections and retaining context at the boundary restored the missing reference to a yacht on islands and lakes. Five 36-second controls containing silence, white noise, pink noise, brown noise or a constant tone produced no captions.
 
@@ -36,6 +36,45 @@ python3 "$root/Tests/Benchmark/fleurs.py" --languages
 python3 "$root/Tests/Benchmark/languages.py" "$work/plugin/bin/subtitler"
 python3 "$root/Tests/Benchmark/languages.py" "$work/plugin/bin/subtitler" --worker /absolute/path/to/run-hy-mt-7b
 ```
+
+### Installed IINA 1.5.2
+
+We installed the 1.1.0 package on the M5 Mac and switched the interface to Korean, Japanese, Simplified Chinese and English in IINA. The settings labels, four plugin menu items and progress messages changed without restarting the app. We also selected Traditional Chinese subtitles while keeping the interface in Simplified Chinese. Automatic processing, both Apple engines and an empty output path survived the update. The last check used Korean for both the interface and subtitles.
+
+For the final build we opened a fresh copy of each 16-second video for each target in one running IINA window with null audio output. We paused each file and polled [mpv JSON IPC](https://mpv.io/manual/stable/#json-ipc) at about 60 ms intervals. In all 15 translated cases the player selected the finished SRT and the work file was gone. The median time from the load command to selection was 1.154 s (range 0.918 to 1.497 s). It excludes app startup and display refresh. Seeking to each cue's midpoint gave matching player text for 30/30 cues after removing whitespace. All five same-language cases had no SRT and no selected subtitle after three seconds.
+
+We also repeated the English recording ten times in a 160-second video. Seeking to 122 s landed inside a negative statement. An early build split it into two translations and lost the negation in the second. The helper now looks back up to eight seconds, stopping at the last completed interval. It keeps the detected phrase crossing the new position and leaves previous phrases for later. In a separate check, all 14 starting positions in the 16-second video gave the same two translated texts as the uninterrupted run.
+
+In IINA, we sought to 122 s during generation and quit once the current phrase appeared. The work file retained four cues starting at 1.31, 9.43, 17.37 and 121.20 s. A new IINA instance opened the same video and preserved all four times and texts. The complete file had 20 ordered cues with no overlaps and no work file left. The passage at 121.20 to 125.08 s retained the negation in one cue. All 20 texts matched the uninterrupted short reference, and IINA reported the expected subtitle at each midpoint.
+
+In another MKV we deliberately labeled Korean speech as English and English speech as Korean. We selected the Korean track, the English track and then a silent track. IINA skipped Korean, generated Korean subtitles for English and deselected the work track on silence. Switching files and renaming the original on the same volume preserved five cues. Reopening the renamed video and selecting English completed all 20 cues under the new name. The old work file stayed in place. Selecting an external Japanese track gave the same two Korean cues as the Japanese test video. Selecting English again reused the finished file without changing its modification time.
+
+We exported the tested source from Git and rebuilt with a fresh compiler cache and the three checksum-verified dependencies. All nine files inside the package matched the installed build's archive byte for byte. The release archive SHA-256 is `57c05ccb30364d22f253e08c511f01f1ac79a51afc578bf5db009d0aae195e9d`.
+
+### English address in 1.1.0
+
+We used the [September 26, 2009 weekly address](https://commons.wikimedia.org/wiki/File:2009-09-26_President_Obama%27s_Weekly_Address.ogv) and the [92 English subtitle intervals](https://commons.wikimedia.org/wiki/TimedText:2009-09-26_President_Obama%27s_Weekly_Address.ogv.en.srt). IINA selected audio stream 2 in the original 287.104-second file. All 92 intervals overlapped at least one of the 52 Korean cues. The median fraction of each reference interval covered by a Korean cue was 96.6%. The 1.0.2 output had 53 cues and 95.1% median coverage. Grouping changed, particularly around 01:57. Coverage measures timing. Apple Translation still rendered both booms and busts as booms around 00:45.
+
+We opened two fresh copies in a running IINA instance at 1x with Apple Speech and Apple Translation. Both SRTs were byte-identical. The track times start at the file load request. The text delay starts at each cue's scheduled start on the playback timeline and ends at the first matching player text within its interval. We polled about every 44 to 47 ms through the final cue. These are player observations and include sampling delay. They exclude display hardware latency.
+
+| Run | First work track | Final track | Cues observed | First cue delay | Median delay | Max delay | Over 150 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Other tests during playback | 1.223 s | 11.302 s | 52/52 | 37 ms | 108 ms | 227 ms | 10 |
+| Playback alone | 1.087 s | 11.394 s | 52/52 | 3 ms | 20 ms | 63 ms | 0 |
+
+In the first run, other benchmarks started after IINA selected the final SRT. All ten late observations came after that selection. We rounded the delay to microseconds before applying the strict threshold, so one cue at exactly 150 ms did not count as late. The first run also had a different cache history. Two runs cannot isolate the cause of the difference.
+
+For a separate transcription check we ran the same audio through each package using a local echo worker in place of translation. We removed the initial speaker label from the reference, joined each transcript in time order and applied [the same normalization](../Tests/Benchmark/score.py) as for the clip tests. The reference contained 770 words and 3,840 non-space characters. The results describe a single speaker and include differences in number formatting.
+
+| Package | Speech engine | WER | CER |
+| --- | --- | ---: | ---: |
+| 1.0.2 | Apple Speech | 1.69% | 0.29% |
+| 1.1.0 | Apple Speech | 1.56% | 0.21% |
+| 1.1.0 | Whisper Base Q8 | 1.30% | 0.21% |
+
+We then ran four pairs of 1.1.0 jobs with alternating engine order and a fresh output directory each time. The median elapsed time for the address was 8.262 s with Apple Speech and 4.333 s with Whisper Base Q8. These timings include the helper, decoding, speech detection, language identification, transcription, echo worker and SRT output. Each engine reproduced its own transcript and timestamps on every run. Whisper was faster and similarly accurate on this address.
+
+The result changed on the 120 English recordings in the next section. With the same helper and audio, Whisper Base Q8 had 11.25% WER and 5.29% CER. Apple Speech had 7.65% WER and 3.72% CER. Both differences exceed the one-point threshold, so we kept Apple Speech as the default. Whisper Base remains selectable for users who prefer it.
 
 ### Recognition across detection windows
 
@@ -176,7 +215,7 @@ To measure recognition including segmentation, create a fresh pair of videos, ke
 
 ## Automated and host checks
 
-The thirteen native tests unpack the archive, verify both Mach-O architectures, create temporary multi-track MKVs, and run the packaged helper. The test speech track deliberately carries an incorrect language tag. Tests cover silence, quiet and loud speakers in one window, language matching, playback seeks, closing and reopening, a same-volume rename, forced termination, a missing temporary SRT, an existing user subtitle, a blocked output path, failure and retry, a short external audio input and actual English-to-Korean inference with both built-in recognizers. The Apple resume test kills the process after a seek and checks that every saved cue survives in the final SRT. With a 22-second audio offset and processing starting at 10 seconds, the first cue fell within 300 ms of the expected time.
+The fourteen native tests unpack the archive, verify both Mach-O architectures, create temporary multi-track MKVs, and run the packaged helper. The test speech track deliberately carries an incorrect language tag. Tests cover silence, quiet and loud speakers in one window, language matching, seeking during speech and silence, closing and reopening, a same-volume rename, forced termination, a missing temporary SRT, an existing user subtitle, a blocked output path, failure and retry, a short external audio input and actual English-to-Korean inference with both built-in recognizers. The Apple resume test kills the process after a seek and checks that every saved cue survives in the final SRT. With a 22-second audio offset and processing starting at 10 seconds, the first cue fell within 300 ms of the expected time.
 
 JavaScript tests exercise IINA events, subtitle selection and cancellation during rapid track changes and seeks. The tests include a delayed timer registration case modeled on [IINA's timer implementation](https://github.com/iina/iina/blob/v1.5.2/iina/JavascriptPolyfill.swift). Swift checks include 997 nonsequential positions and SRT ordering.
 
