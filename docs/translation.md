@@ -136,6 +136,29 @@ We loaded new files in a dedicated running player and observed the selected trac
 
 The four SRTs matched their standalone 1.0.2 helper outputs byte for byte. The player selected audio stream index 2 on the address and 1 on the other files. Every generated cue contained Hangul.
 
+### Normal-speed playback in IINA
+
+In a second test, the installed plugin ran once per movie and engine on fresh local copies with no subtitles. Each engine used one dedicated player. The address ran first, then the NASA excerpt. The tests used 1x playback, a null audio device and the selected English track. The script resumed playback just after the file loaded. The harness checked the selected track until completion and sampled mpv subtitle text through the last cue. Median poll spacing was about 45 ms. The program checked the final SRT against the corresponding helper output byte for byte.
+
+First track and final track times start at the file load request. The first cue delay is measured on the playback timeline, from the intended start of the first subtitle to the first matching player text within its interval. The address starts speaking at 5.53 seconds. The NASA excerpt starts at 0.12 seconds. Observed means that the player reported the expected text at least once during the intended interval. The test stops about 150 ms before the last cue ends. Late counts visible cues first observed over 150 ms after their start. These single trials measure the player state and exclude display hardware latency.
+
+| Video | Translation | First track (s) | Final track (s) | First cue delay (s) | Observed | Late |
+|---|---|---:|---:|---:|---:|---:|
+| Weekly address | Apple low latency | 1.24 | 9.73 | 0.04 | 53/53 | 0 |
+| Weekly address | HY-MT 7B | 9.42 | 169.99 | 3.87 | 53/53 | 3 |
+| NASA Q&A | Apple low latency | 0.92 | 4.72 | 0.78 | 18/18 | 1 |
+| NASA Q&A | HY-MT 7B | 6.80 | 65.33 | Missed | 17/18 | 2 |
+
+The MLX trial selected the optional local HY-MT 1.5 7B worker. Apple Speech, target language and output folder stayed unchanged. The first three address cues appeared 3.87, 2.74 and 0.87 seconds late with HY-MT. All subsequent address cues appeared within 150 ms of their intended start. The first NASA cue ended at 6.66 seconds. The HY-MT work track was selected at 6.80 seconds after requesting the file, with playback started about 0.05 seconds after the request. The first matching line observed was the second cue at 8.50 seconds. The second and third cues were 1.79 and 1.63 seconds late. Both final NASA files contained all 18 captions. These measurements show why startup delay matters when dialogue starts immediately.
+
+### Rechecking the restored Apple settings
+
+We cleared the optional worker field and restored Apple Translation in IINA. On the first attempt with a new player, no subtitle file appeared within 60 seconds. Audio track 1 was selected. A separate check reported both Apple strategies ready. The cause of the timeout was not established. Reopening the same file with two seconds for the player to initialize and opening two fresh copies without the extra delay produced the original Apple SRT in 5.29, 5.10 and 5.23 seconds. Each run also displayed the expected text at 76.09 seconds.
+
+A further test opened eight fresh copies sequentially in IINA. We switched away from four of them after three captions, then reopened each interrupted file. All four uninterrupted runs produced the original 18-cue file. An initial test expected the same cue count after interruption and stopped at the first 19-cue file. We checked that file and finished the three remaining jobs. Every resumed file preserved the exact three saved cues and their times. All four resumed files matched each other byte for byte and contained 19 Korean cues. There were no duplicate or overlapping time ranges and no work files remained.
+
+The detector starts again at the next unfinished interval. Different windows can change the boundaries and wording of the remaining cues. Near 84 seconds, one phrase split into two. Each of the original 18 cue intervals was covered for at least 96.65% of its duration by the resumed subtitles. The overlap measures timing only. As a separate diagnostic, we used the midpoints between the original nine passage groups as cutoffs and assigned each cue by its midpoint. The original and resumed chrF++ scores against the same nine references were 23.16 and 24.21. This is too small a sample to infer an improvement. If automatic startup stalls, select **Generate or resume subtitles** from the Plugin menu to retry.
+
 ### Upgrading a work in progress
 
 An initial 1.0.1 helper launch reported unavailable English and Korean translation assets. An immediate status check found both strategies installed and ready. No language pack or system setting changed. In three separate jobs 1.0.1 wrote 13, 28 and 46 captions before closing. The 1.0.2 helper restored all earlier times and translations and removed the work files after completion. The tests requested closure at 13, 28 and 45 cues. The last run saved one more before shutdown. All three completed SRTs were byte-identical to the uninterrupted 53-cue run. A further open preserved both hash and modification time.
