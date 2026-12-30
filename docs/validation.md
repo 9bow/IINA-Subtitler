@@ -1,5 +1,7 @@
 # Validation and engine choice
 
+For current behavior see the [1.2.0 recovery and model checks](recovery.md). The comparisons below describe earlier releases.
+
 See the [Japanese and Mandarin video tests](ja-zh.md) for the 1.1.1 Korean subtitle results.
 
 The [English-to-Korean comparison](translation.md) covers Apple Translation strategies, MLX models and the 1.0.2 changes. The four-language checks below cover 1.1.0.
@@ -231,36 +233,21 @@ A WebKit test checked the settings at 290, 340, 430 and 520 pixels in width, inc
 
 ## Reproduce the comparison
 
-Build with `scripts/build.sh`. Prepare two [MLX workers](engines.md) with the following model snapshots and set `BASE_WORKER` and `TURBO_WORKER` to the absolute launcher paths.
-
-- [MLX Whisper Base](https://huggingface.co/mlx-community/whisper-base-mlx/tree/1e3e249fb8d01c655324bd6841b1deadffd6d04c)
-- [MLX Whisper Large v3 Turbo Q4](https://huggingface.co/mlx-community/whisper-large-v3-turbo-q4/tree/660c343bbf4e52ac257f0b7d952e5388e6f93bef)
-
-Use an Apple Silicon Mac with the corresponding Apple Speech packs installed. Use Python 3.12 with mlx-whisper 0.4.3 and MLX 0.33.0 for the workers. The preparation script downloads public audio locally. It does not send any personal media.
+The [1.1.1 instructions](https://github.com/9bow/IINA-Subtitler/blob/v1.1.1/docs/validation.md#reproduce-the-comparison) describe the historical engine set. For current Apple recognition and detection, run the following after building with scripts/build.sh and installing the four Apple Speech language packs.
 
 ```sh
-set -e
 root="$PWD"
 cache="$root/.build/cache"
-framework="$cache/build-apple/whisper.xcframework/macos-arm64_x86_64"
 swiftc -O -whole-module-optimization -module-cache-path "$cache/modules" \
-  -F "$framework" -framework whisper -Xlinker -rpath -Xlinker "$framework" \
-  Sources/Engines.swift Sources/AppleSpeech.swift Sources/Audio.swift Sources/Progress.swift \
+  -import-objc-header Sources/Runtime.h -I "$cache"/tinyasr-*/include "$cache/libtinyasr.a" \
+  Sources/{Engines,AppleSpeech,Audio,Progress,TinyASR,TranslationRetry}.swift \
   Tests/Benchmark/Measure.swift -o "$cache/measure"
 work=$(mktemp -d /private/tmp/subtitler-bench.XXXXXXXX)
 cd "$work"
 python3 "$root/Tests/Benchmark/fleurs.py"
 for lang in en_us ko_kr ja_jp cmn_hans_cn; do
-  "$cache/measure" "$lang/clips.json" detect "$cache" > "$lang/detect.jsonl"
-  for label in apple whisper mlx turbo; do
-    engine="$label"
-    worker=""
-    if [ "$label" = mlx ]; then worker="$BASE_WORKER"; fi
-    if [ "$label" = turbo ]; then engine=mlx; worker="$TURBO_WORKER"; fi
-    "$cache/measure" "$lang/clips.json" "$engine" "$cache" "$worker" > "$lang/$label.jsonl"
-    for repeat in 1 2 3; do
-      "$cache/measure" "$lang/first.json" "$engine" "$cache" "$worker"
-    done > "$lang/$label-start.jsonl"
+  for engine in detect apple; do
+    "$cache/measure" "$lang/clips.json" "$engine" > "$lang/$engine.jsonl"
   done
 done
 python3 "$root/Tests/Benchmark/score.py"

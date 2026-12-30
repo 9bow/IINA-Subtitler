@@ -35,6 +35,8 @@ struct Job: Decodable {
     let recognizerPath: String
     let translatorPath: String
     let installSpeech: Bool?
+    var source: String? = nil
+    var detector: String? = nil
 }
 
 struct Language {
@@ -170,8 +172,10 @@ final class Storage {
         let media = try Self.identity(job.media)
         let audio = job.media == job.audio ? media : try Self.identity(job.audio)
         inputs = [job.media: media].merging([job.audio: audio]) { original, _ in original }
-        let key = [media, audio, job.stream, target.tag, job.outputDirectory,
+        var key = [media, audio, job.stream, target.tag, job.outputDirectory,
                    job.recognizer, job.recognizerPath, job.translator, job.translatorPath]
+        if let source = job.source, !source.isEmpty { key.append(source) }
+        else if job.detector == "tiny" { key.append("detector:tiny") }
         let digest = SHA256.hash(data: try JSONEncoder().encode(key))
         let id = digest.prefix(8).map { String(format: "%02x", $0) }.joined()
         let stem = video.deletingPathExtension().lastPathComponent

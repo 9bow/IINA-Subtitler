@@ -1,6 +1,6 @@
 import Foundation
-import Metal
-import whisper
+import AVFoundation
+import SoundAnalysis
 
 let samplesPerMS = 16
 
@@ -59,21 +59,26 @@ final class AudioReader {
     }
 }
 
-final class VoiceDetector {
-    private let context: OpaquePointer
+private final class SpeechWindows: NSObject, SNResultsObserving {
+    let finished = DispatchSemaphore(value: 0)
+    var windows: [Range<Int>] = []
+    var failed = false
 
-    init(bin: URL) throws {
-        var params = whisper_vad_default_context_params()
-        params.n_threads = 2
-        params.use_gpu = false
-        guard let vad = whisper_vad_init_from_file_with_params(bin.appendingPathComponent("ggml-silero-v6.2.0.bin").path, params) else {
-            throw Failure("Could not load Silero VAD.")
-        }
-        context = vad
+    func request(_ request: SNRequest, didProduce result: SNResult) {
+        guard let result = result as? SNClassificationResult,
+              let speech = result.classification(forIdentifier: "speech"), speech.confidence >= 0.5 else { return }
+        let start = Int((result.timeRange.start.seconds * 1000).rounded())
+        windows.append(start..<(start + 500))
     }
 
-    deinit { whisper_vad_free(context) }
+    func requestDidComplete(_ request: SNRequest) { finished.signal() }
+    func request(_ request: SNRequest, didFailWithError error: Error) {
+        failed = true
+        finished.signal()
+    }
+}
 
+struct VoiceDetector {
     func speech(in samples: [Float]) throws -> [Range<Int>] {
         let ranges = try detect(samples)
         // A louder speaker can hide quiet speech in the same window. Retry only
@@ -110,76 +115,42 @@ final class VoiceDetector {
     private func detect(_ samples: [Float]) throws -> [Range<Int>] {
         let duration = samples.count / samplesPerMS
         if duration < 200 { return [] }
-        var params = whisper_vad_default_params()
-        params.min_silence_duration_ms = 160
-        params.min_speech_duration_ms = 200
-        params.speech_pad_ms = 100
-        params.max_speech_duration_s = 7
-        guard let segments = whisper_vad_segments_from_samples(context, params, samples, Int32(samples.count)) else {
+        guard samples.contains(where: { $0 != 0 }) else { return [] }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)!
+        // Zero-pad the last partial classifier window without extending the cue.
+        let count = samples.count + 8000
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+              let channel = buffer.floatChannelData?[0] else { throw Failure("Voice detection failed.") }
+        buffer.frameLength = buffer.frameCapacity
+        channel.update(from: samples, count: samples.count)
+        channel.advanced(by: samples.count).initialize(repeating: 0, count: 8000)
+        let analyzer = SNAudioStreamAnalyzer(format: format)
+        let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+        request.windowDuration = CMTime(value: 8000, timescale: 16000)
+        request.overlapFactor = 0.6
+        let observer = SpeechWindows()
+        try analyzer.add(request, withObserver: observer)
+        analyzer.analyze(buffer, atAudioFramePosition: 0)
+        analyzer.completeAnalysis()
+        guard observer.finished.wait(timeout: .now() + 10) == .success, !observer.failed else {
             throw Failure("Voice detection failed.")
         }
-        defer { whisper_vad_free_segments(segments) }
         var ranges: [Range<Int>] = []
-        for index in 0..<whisper_vad_segments_n_segments(segments) {
-            let start = max(0, Int(whisper_vad_segments_get_segment_t0(segments, index) * 10))
-            let end = min(duration, Int(whisper_vad_segments_get_segment_t1(segments, index) * 10))
+        for window in observer.windows {
+            let end = min(duration, window.upperBound)
+            let start = max(ranges.last?.upperBound ?? 0, window.lowerBound)
             guard start < end else { continue }
-            ranges.append(start..<end)
+            if let previous = ranges.last, SpeechTiming.canJoin(previous, start..<end) {
+                ranges[ranges.count - 1] = previous.lowerBound..<end
+            } else {
+                ranges.append(start..<end)
+            }
         }
-        return ranges
-    }
-}
-
-final class Whisper {
-    private let context: OpaquePointer
-    private let threads = Int32(min(4, ProcessInfo.processInfo.activeProcessorCount))
-
-    init(bin: URL) throws {
-        let path = bin.appendingPathComponent("ggml-base-q8_0.bin").path
-        var params = whisper_context_default_params()
-        #if arch(arm64)
-        params.use_gpu = MTLCreateSystemDefaultDevice()?.makeBuffer(length: 4096, options: .storageModePrivate) != nil
-        #else
-        params.use_gpu = false
-        #endif
-        guard let model = whisper_init_from_file_with_params(path, params) else {
-            throw Failure("Could not load the multilingual Whisper model.")
+        // Classifier windows can begin up to half a second before the sound.
+        return ranges.compactMap { range in
+            let slice = samples[(range.lowerBound * samplesPerMS)..<(range.upperBound * samplesPerMS)]
+            guard let onset = slice.firstIndex(where: { abs($0) > 0.00001 }) else { return nil }
+            return max(range.lowerBound, onset / samplesPerMS - 80)..<range.upperBound
         }
-        context = model
-    }
-
-    deinit { whisper_free(context) }
-
-    func detect(_ samples: [Float]) throws -> Language {
-        guard whisper_pcm_to_mel(context, samples, Int32(samples.count), threads) == 0 else {
-            throw Failure("Could not analyze the audio.")
-        }
-        let id = whisper_lang_auto_detect(context, 0, threads, nil)
-        guard id >= 0, let code = whisper_lang_str(id) else { throw Failure("Cannot detect the spoken language.") }
-        return try Language(String(cString: code))
-    }
-
-    func transcribe(_ samples: [Float], source: String) throws -> String {
-        var params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY)
-        params.n_threads = threads
-        params.no_context = true
-        params.no_timestamps = true
-        params.single_segment = true
-        params.suppress_nst = true
-        params.print_progress = false
-        params.print_timestamps = false
-        params.print_realtime = false
-        params.temperature_inc = 0
-        params.greedy.best_of = 1
-        let result = source.withCString { code in
-            params.language = code
-            return whisper_full(context, params, samples, Int32(samples.count))
-        }
-        guard result == 0 else { throw Failure("Whisper transcription failed.") }
-        return (0..<whisper_full_n_segments(context)).compactMap { index -> String? in
-            guard whisper_full_get_segment_no_speech_prob(context, index) < 0.7,
-                  let text = whisper_full_get_segment_text(context, index) else { return nil }
-            return String(cString: text)
-        }.joined()
     }
 }

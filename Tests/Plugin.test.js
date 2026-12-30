@@ -36,7 +36,7 @@ function player({ delayedRegistration = false } = {}) {
       addItem() {}, item: (title, fn) => { actions[title] = fn; },
       removeAllItems() { for (const title of Object.keys(actions)) delete actions[title]; }
     },
-    preferences: { get: key => settings[key] },
+    preferences: { get: key => settings[key], set: (key, value) => { settings[key] = value; }, sync() {} },
     file: {
       exists: path => files.has(path), read: path => files.get(path),
       write: (path, text) => files.set(path, text), delete: path => files.delete(path)
@@ -83,7 +83,7 @@ test("all menu, settings and native messages have complete translations and matc
   assert.deepEqual(languages, ["ko", "ja", "zh-Hans"]);
   assert.equal(preferenceDefaults.uiLanguage, "en");
   for (const lang of languages) assert.ok(manifest.localized[lang].description);
-  const used = new Set();
+  const used = new Set(["Downloading", "Ready", "Download failed", "No error recorded."]);
   for (const [, label] of html.matchAll(/data-i18n>([^<]+)</g)) used.add(label);
   for (const [, hint] of html.matchAll(/data-pref-key="[^"]+" placeholder="([^"]+)"/g)) used.add(hint);
   for (const [, label] of source.matchAll(/(?:text\(|template: )"([^"]+)"/g)) used.add(label);
@@ -372,4 +372,45 @@ test("manual start works with auto-start off, and stop and errors release the jo
   p.tick();
   assert.match(p.osd.at(-1), /Engine unavailable/);
   assert.equal(p.files.size, 0);
+});
+
+test("independent language detection and speech settings migrate retired choices to Apple", () => {
+  for (const [detector, recognizer] of [["apple", "tiny"], ["tiny", "apple"], ["tiny", "tiny"], ["apple", "retired"]]) {
+    const p = player();
+    Object.assign(p.settings, { detector, recognizer });
+    const job = p.open().config();
+    assert.equal(job.detector, detector);
+    assert.equal(job.recognizer, recognizer === "retired" ? "apple" : recognizer);
+  }
+});
+
+test("an early loader exit records a category without recording the private filename", async () => {
+  const p = player();
+  p.open().resolve({status: 6, stderr: "dyld: Library not loaded: /private/secret.dylib"});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(p.settings.lastFault, /startup .*loader 6/);
+  assert.doesNotMatch(p.settings.lastFault, /secret|Video|private/);
+});
+
+test("the global model installer only processes explicit, supported requests", async () => {
+  const settings = {}, calls = [];
+  let poll;
+  const entry = require("../plugin/Info.json").globalEntry;
+  assert.equal(entry, "models.js");
+  vm.runInNewContext(fs.readFileSync("plugin/" + entry, "utf8"), {
+    setInterval: fn => { poll = fn; },
+    iina: {
+      preferences: { get: key => settings[key], set: (key, value) => { settings[key] = value; }, sync() {} },
+      utils: { resolvePath: () => "/plugins/.data/id/", exec: async (_, args) => { calls.push(args); return {status: 0}; } }
+    }
+  });
+  await poll();
+  settings.modelRequest = "../unexpected";
+  await poll();
+  assert.equal(calls.length, 0);
+  settings.modelRequest = "ja";
+  await Promise.all([poll(), poll()]);
+  assert.deepEqual(Array.from(calls[0]), ["--install", "ja", "/plugins/.data/id/"]);
+  assert.equal(calls.length, 1);
+  assert.equal(settings.modelStatus, "ready:ja");
 });

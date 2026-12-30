@@ -119,10 +119,16 @@ function stop() {
   removeTemporary(job.status);
 }
 
-function fail(job, message, failure) {
+function fail(job, message, failure, reason = "runtime") {
   if (job !== active) return;
   stop();
   summary = () => "Subtitler: " + (failure ? text(failure.template, ...failure.arguments) : message);
+  // Keep only a fixed diagnostic category, never paths, media, text or raw stderr.
+  const r = job.request;
+  const diagnostic = [new Date().toISOString(), r.detector, r.recognizer, r.translator,
+    job.stage || "startup", reason, failure ? failure.template : ""].join(" | ");
+  preferences.set("lastFault", diagnostic);
+  preferences.sync();
   const detail = summary();
   iina.console.log(detail);
   core.osd(detail);
@@ -131,6 +137,7 @@ function fail(job, message, failure) {
 function refresh(job) {
   if (job !== active || !file.exists(job.status)) return;
   const status = JSON.parse(file.read(job.status, {}));
+  if (status.stage) job.stage = status.stage;
   if (status.state === "error") {
     fail(job, status.message, status.failure);
     return;
@@ -165,7 +172,9 @@ function start(manual, installSpeech) {
     dataDirectory: utils.resolvePath("@data/"),
     outputDirectory: path("outputDirectory"),
     target: value("target"),
-    recognizer: value("recognizer"),
+    source: value("source"),
+    detector: value("detector") === "tiny" ? "tiny" : "apple",
+    recognizer: ["tiny", "external"].includes(value("recognizer")) ? value("recognizer") : "apple",
     translator: value("translator"),
     recognizerPath: value("recognizer") === "external" ? path("recognizerPath") : "",
     translatorPath: value("translator") === "external" ? path("translatorPath") : "",
@@ -193,7 +202,13 @@ function start(manual, installSpeech) {
         return;
       }
       refresh(job);
-      if (active === job) fail(job, null, { template: "Helper exited unexpectedly ({0}).", arguments: [result.status] });
+      if (active !== job) return;
+      const stderr = result.stderr || "";
+      const reason = /dyld|Library not loaded|code signature/i.test(stderr) ? "loader" :
+        /Fatal error|assertion failed/i.test(stderr) ? "runtime trap" :
+        result.status === 75 ? "heartbeat" : "exit";
+      fail(job, null, { template: "Helper exited unexpectedly ({0}).", arguments: [reason + " " + result.status] },
+        reason + " " + result.status);
     }).catch(error => fail(job, String(error)));
   } catch (error) { fail(job, String(error)); }
 }
@@ -257,7 +272,7 @@ function updateMenu() {
   menuLanguage = language;
   menu.addItem(menu.item(text("Generate or resume subtitles"), () => schedule(true)));
   menu.addItem(menu.item(text("Download Apple Speech model and resume"), () => {
-    if (preferences.get("recognizer") === "apple") schedule(true, true);
+    if (!["tiny", "external"].includes(preferences.get("recognizer"))) schedule(true, true);
     else core.osd(text("Select Apple Speech in Subtitler preferences first."));
   }));
   menu.addItem(menu.item(text("Show subtitle progress"), () => core.osd(summary())));

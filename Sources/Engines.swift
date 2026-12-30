@@ -50,30 +50,24 @@ final class ExternalEngine {
 
 final class Engines {
     private let job: Job
-    private let bin: URL
     private let target: Language
-    private var whisper: Whisper?
     private var speech: AppleSpeech?
+    private var tiny: TinyRecognizer?
     private var recognizer: ExternalEngine?
     private var translator: ExternalEngine?
     private var session: TranslationSession?
 
-    init(job: Job, bin: URL, target: Language) {
+    init(job: Job, target: Language) {
         self.job = job
-        self.bin = bin
         self.target = target
     }
 
-    func model() throws -> Whisper {
-        if let whisper { return whisper }
-        let model = try Whisper(bin: bin)
-        whisper = model
-        return model
-    }
-
-    func identify(_ samples: [Float]) throws -> Language {
-        defer { if job.recognizer != "whisper" { whisper = nil } }
-        return try model().detect(samples)
+    func identify(_ samples: [Float]) async throws -> Language {
+        if let source = job.source, !source.isEmpty { return try Language(source) }
+        if job.detector == "tiny" {
+            return try Language(TinyModels.identify(samples, in: job.dataDirectory))
+        }
+        return try await Language(AppleSpeech.identify(samples))
     }
 
     func transcribe(_ samples: [Float], source: String) async throws -> String {
@@ -81,8 +75,9 @@ final class Engines {
         case "apple":
             if speech == nil { speech = try await AppleSpeech(source: source, install: job.installSpeech == true) }
             return try await speech!.transcribe(samples)
-        case "whisper":
-            return try model().transcribe(samples, source: source)
+        case "tiny":
+            if tiny == nil { tiny = try TinyRecognizer(source: source, directory: job.dataDirectory) }
+            return try tiny!.transcribe(samples, source: source)
         case "external":
             if recognizer == nil { recognizer = try ExternalEngine(path: job.recognizerPath) }
             let pcm = samples.withUnsafeBytes { Data($0).base64EncodedString() }
@@ -115,24 +110,24 @@ final class Engines {
     func translate(_ text: String, source: String) async throws -> String {
         switch job.translator {
         case "apple":
-            var retried = false
-            while true {
-                do {
-                    if session == nil { session = try await appleSession(source: source) }
-                    return try await session!.translate(text).targetText
-                } catch TranslationError.internalError where !retried {
-                    // Retry just this cue in a fresh on-device session.
-                    retried = true
-                    session = nil
-                } catch TranslationError.notInstalled {
-                    throw Failure("Download {0} and {1} in System Settings > General > Language & Region > Translation Languages.", source, target.tag)
-                } catch TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedSourceLanguage,
-                        TranslationError.unsupportedTargetLanguage {
-                    throw Failure("Apple Translation does not support {0} to {1}. Select an external engine.", source, target.tag)
-                } catch let error as TranslationError {
-                    throw Failure("Apple Translation failed ({0} to {1}). {2}", source, target.tag,
-                                  error.failureReason ?? error.localizedDescription)
+            do {
+                return try await retryAppleTranslation {
+                    do {
+                        if session == nil { session = try await appleSession(source: source) }
+                        return try await session!.translate(text).targetText
+                    } catch {
+                        session = nil
+                        throw error
+                    }
                 }
+            } catch TranslationError.notInstalled {
+                throw Failure("Download {0} and {1} in System Settings > General > Language & Region > Translation Languages.", source, target.tag)
+            } catch TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedSourceLanguage,
+                    TranslationError.unsupportedTargetLanguage {
+                throw Failure("Apple Translation does not support {0} to {1}. Select an external engine.", source, target.tag)
+            } catch let error as TranslationError {
+                throw Failure("Apple Translation failed ({0} to {1}). {2}", source, target.tag,
+                              error.failureReason ?? error.localizedDescription)
             }
         case "external":
             if translator == nil { translator = try ExternalEngine(path: job.translatorPath) }

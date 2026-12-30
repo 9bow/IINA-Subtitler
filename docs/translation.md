@@ -223,13 +223,12 @@ Prepare English and Korean Apple language packs, FFmpeg with libx264, Python 3.1
 set -e
 root="$PWD"
 cache="$root/.build/cache"
-framework="$cache/build-apple/whisper.xcframework/macos-arm64_x86_64"
 helper="$root/.build/IINA-Subtitler.iinaplugin/bin/subtitler"
 work=$(mktemp -d /private/tmp/iina-translation.XXXXXXXX)
 bench="$root/Tests/Benchmark"
 swiftc -O -whole-module-optimization -module-cache-path "$cache/modules" \
-  -F "$framework" -framework whisper -Xlinker -rpath -Xlinker "$framework" \
-  Sources/Engines.swift Sources/AppleSpeech.swift Sources/Audio.swift Sources/Progress.swift \
+  -import-objc-header Sources/Runtime.h -I "$cache"/tinyasr-*/include "$cache/libtinyasr.a" \
+  Sources/{Engines,AppleSpeech,Audio,Progress,TinyASR,TranslationRetry}.swift \
   "$bench/Translate.swift" -o "$work/replay"
 cd "$work"
 python3.12 -m venv --copies eval
@@ -244,7 +243,7 @@ eval/bin/python "$bench/compare_translation.py" replay "$work/replay" apple appl
 eval/bin/python "$bench/compare_translation.py" time "$helper" apple
 ```
 
-Repeat the last two commands with the absolute path to a model launcher in place of `apple` and a unique output filename. The script refuses to replace existing frozen inputs or result files. To benchmark the previous Apple default, export `Sources/Engines.swift` from `v1.0.1` with `git show` and substitute that file in the compilation command. Speech selection is handled by the helper in the freeze step. To test translation on the written English reference instead of recognized speech, run the following in the same work directory.
+Repeat the last two commands with the absolute path to a model launcher in place of `apple` and a unique output filename. The script refuses to replace existing frozen inputs or result files. For historical strategies use the corresponding release checkout. Speech selection is handled by the helper in the freeze step. To test translation on the written English reference instead of recognized speech, run the following in the same work directory.
 
 ```sh
 eval/bin/python "$bench/compare_translation.py" clean "$work/replay" apple apple-clean.jsonl

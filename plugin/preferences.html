@@ -72,10 +72,19 @@
     </section>
     <section>
       <h2 data-i18n>Engines</h2>
+      <label><span data-i18n>Language detection</span>
+        <select id="detector">
+          <option value="apple">Apple Speech</option>
+          <option value="tiny">TinyASR (TinyLID)</option>
+        </select>
+      </label>
+      <label><span data-i18n>Spoken language</span>
+        <input type="text" data-pref-key="source" placeholder="Auto (installed models) or en, ko, ja, zh" spellcheck="false">
+      </label>
       <label><span data-i18n>Transcription</span>
         <select id="recognizer">
           <option value="apple">Apple Speech</option>
-          <option value="whisper" data-i18n>Whisper Base (local)</option>
+          <option value="tiny">TinyASR</option>
           <option value="external" data-i18n>External program / MLX</option>
         </select>
       </label>
@@ -91,14 +100,33 @@
       <label id="translatorFile" hidden><span data-i18n>Text worker</span>
         <input type="text" data-pref-key="translatorPath" placeholder="Full executable path" spellcheck="false">
       </label>
-      <p data-i18n>Built-in engines run on this Mac. Apple requires installed language models. Whisper identifies the spoken language.</p>
+      <p data-i18n>Built-in engines run on this Mac. Apple requires installed language models.</p>
       <p id="privacy" hidden data-i18n>Only choose trusted programs. A speech worker receives audio, and a translation worker receives text. They may send data to other services.</p>
+    </section>
+    <section>
+      <h2>TinyASR</h2>
+      <label><span data-i18n>Optional models</span>
+        <select id="model">
+          <option value="lid">TinyLID (4 MB)</option>
+          <option value="en">English (32 MB)</option>
+          <option value="ko">한국어 (38 MB)</option>
+          <option value="ja">日本語 (39 MB)</option>
+          <option value="zh">中文 (38 MB)</option>
+        </select>
+        <button id="download" data-i18n>Download</button>
+      </label>
+      <p data-i18n>Downloads from TelegramMessenger/TinyASR on Hugging Face. Speech models include shared files on first download. No media is uploaded.</p>
+      <p id="modelState" role="status"></p>
     </section>
     <section>
       <label><span>FFmpeg</span>
         <input type="text" data-pref-key="ffmpeg" placeholder="Find Homebrew installation" spellcheck="false">
       </label>
       <p data-i18n>To apply changes to the current video, choose Generate or resume subtitles in the Plugin menu.</p>
+    </section>
+    <section>
+      <button id="diagnose" data-i18n>Show last error</button>
+      <p id="diagnosis" role="status"></p>
     </section>
   </main>
   <script>
@@ -151,12 +179,36 @@
         }
       });
 
-      const engines = document.querySelectorAll("#recognizer, #translator");
+      const download = document.getElementById("download");
+      const state = document.getElementById("modelState");
+      function renderStatus() {
+        prefs.get("modelStatus", value => {
+          const [status, key] = (value || "").split(":");
+          const label = {loading: "Downloading", ready: "Ready", failed: "Download failed"}[status];
+          if (label) state.textContent = (key === "lid" ? "TinyLID" : "TinyASR " + key) + " - " + translate(language.value, label);
+          download.disabled = status === "loading";
+        });
+      }
+      download.addEventListener("click", () => {
+        const key = document.getElementById("model").value;
+        download.disabled = true;
+        prefs.set("modelStatus", "loading:" + key);
+        prefs.set("modelRequest", key);
+      });
+      renderStatus();
+      setInterval(renderStatus, 1000);
+      document.getElementById("diagnose").addEventListener("click", () => {
+        prefs.get("lastFault", value => {
+          document.getElementById("diagnosis").textContent = value || translate(language.value, "No error recorded.");
+        });
+      });
+
+      const engines = document.querySelectorAll("#recognizer, #translator, #detector");
       function update() {
         let external = false;
         for (const select of engines) {
           const enabled = select.value === "external";
-          document.getElementById(select.id + "File").hidden = !enabled;
+          if (select.id !== "detector") document.getElementById(select.id + "File").hidden = !enabled;
           external = external || enabled;
         }
         document.getElementById("privacy").hidden = !external;
@@ -164,6 +216,7 @@
       for (const select of engines) {
         prefs.get(select.id, value => {
           select.value = value;
+          if (select.selectedIndex < 0) select.value = "apple";
           update();
         });
         select.addEventListener("change", () => {

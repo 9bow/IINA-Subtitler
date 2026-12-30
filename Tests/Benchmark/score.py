@@ -37,7 +37,7 @@ if __name__ == "__main__":
             detected = [json.loads(line) for line in detection.read_text().splitlines()]
             assert [r["path"] for r in detected] == [c["path"] for c in clips]
             print(file.parent.name, "detected", sum(r["text"] == c["language"] for r, c in zip(detected, clips)), "/", len(clips))
-        for engine in ("apple", "whisper", "mlx", "turbo"):
+        for engine in ("apple", "external"):
             results = file.with_name(engine + ".jsonl")
             if not results.exists():
                 continue

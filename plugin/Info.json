@@ -1,7 +1,7 @@
 {
   "name": "IINA Subtitler",
   "identifier": "local.iina.subtitler",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": { "name": "IINA Subtitler contributors" },
   "description": "Translate the selected audio track into resumable SRT subtitles on your Mac.",
   "localized": {
@@ -10,6 +10,7 @@
     "zh-Hans": { "description": "在 Mac 上翻译所选音轨并生成 SRT 字幕。中断后可继续生成。" }
   },
   "entry": "main.js",
+  "globalEntry": "models.js",
   "preferencesPage": "preferences.html",
   "permissions": ["file-system", "show-osd"],
   "preferenceDefaults": {
@@ -17,6 +18,11 @@
     "automatic": true,
     "outputDirectory": "",
     "target": "",
+    "source": "",
+    "detector": "apple",
+    "modelRequest": "",
+    "modelStatus": "",
+    "lastFault": "",
     "recognizer": "apple",
     "translator": "apple",
     "recognizerPath": "",

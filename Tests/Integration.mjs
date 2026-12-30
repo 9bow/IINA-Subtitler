@@ -91,10 +91,10 @@ const times = srt => Array.from(srt.matchAll(/^(\d\d):(\d\d):(\d\d),(\d{3}) --> 
 
 test("the package contains executable, signed universal binaries", () => {
   assert.equal(read(path.join(plugin, "strings.js")), read("plugin/strings.js"));
-  for (const filename of [helper, path.join(plugin, "bin/libwhisper.dylib")]) {
-    execFileSync("codesign", ["--verify", "--all-architectures", "--strict", filename]);
-    execFileSync("lipo", [filename, "-verify_arch", "arm64", "x86_64"]);
-  }
+  assert.deepEqual(fs.readdirSync(path.join(plugin, "bin")), ["subtitler"]);
+  execFileSync("codesign", ["--verify", "--all-architectures", "--strict", helper]);
+  execFileSync("lipo", [helper, "-verify_arch", "arm64", "x86_64"]);
+  assert.doesNotMatch(execFileSync("otool", ["-L", helper], { encoding: "utf8" }), /@executable_path|@loader_path/);
 });
 
 test("silence and a matching spoken language do not invoke external engines", async () => {
@@ -268,15 +268,10 @@ test("Apple Speech and Apple Translation produce Korean SRT beside the video", {
   assert.match(read(result.path), /[\uac00-\ud7a3]/);
 });
 
-test("built-in Whisper can transcribe the selected track for Apple Translation", {
-  skip: !process.argv.includes("--apple")
-}, async () => {
-  const result = await launch("whisper", {
-    recognizer: "whisper", translator: "apple", recognizerPath: "", translatorPath: ""
-  }).wait();
-  assert.equal(result.state, "complete");
-  assert.equal(result.count, 5);
-  for (const cue of read(result.path).trim().split("\n\n")) assert.match(cue, /[\uac00-\ud7a3]/);
+test("explicit source supports external recognition and separates saved subtitles", async () => {
+  const explicit = await launch("source", { source: "en" }).wait();
+  assert.equal(explicit.count, 5);
+  assert.equal((await launch("source", { source: "ko" }).wait()).state, "same");
 });
 
 test("Apple translation resumes after a seek and process exit without changing saved cues", {

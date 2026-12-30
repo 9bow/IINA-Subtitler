@@ -3,6 +3,21 @@
 // English is the source and fallback. Keep columns in Korean, Japanese, Simplified Chinese order.
 const languages = ["ko", "ja", "zh-Hans"];
 const phrases = {
+  "Language detection": ["언어 감지", "言語判定", "语言检测"],
+  "Optional models": ["선택 모델", "追加モデル", "可选模型"],
+  "Download": ["다운로드", "ダウンロード", "下载"],
+  "Downloading": ["다운로드 중", "ダウンロード中", "正在下载"],
+  "Ready": ["사용 가능", "使用可能", "可用"],
+  "Download failed": ["다운로드 실패", "ダウンロード失敗", "下载失败"],
+  "Show last error": ["마지막 오류 보기", "直近のエラーを表示", "显示上次错误"],
+  "No error recorded.": ["기록된 오류가 없습니다.", "エラーの記録はありません。", "没有错误记录。"],
+  "Downloads from TelegramMessenger/TinyASR on Hugging Face. Speech models include shared files on first download. No media is uploaded.": [
+    "Hugging Face의 TelegramMessenger/TinyASR에서 받습니다. 받아쓰기 모델의 공용 파일은 처음에만 받습니다. 영상과 음성은 전송하지 않습니다.",
+    "Hugging FaceのTelegramMessenger/TinyASRから取得します。共通ファイルは初回のみ取得します。動画や音声は送信しません。",
+    "从 Hugging Face 的 TelegramMessenger/TinyASR 下载。首次下载语音模型时包含共享文件。不会上传视频或音频。"
+  ],
+  "Download {0} in Subtitler preferences.": ["Subtitler 설정에서 {0} 모델을 다운로드하세요.", "Subtitler設定で{0}をダウンロードしてください。", "请在 Subtitler 设置中下载 {0}。"],
+  "TinyASR does not support {0} in this plugin.": ["이 플러그인은 TinyASR의 {0} 언어를 지원하지 않습니다.", "このプラグインではTinyASRの{0}に対応していません。", "此插件的 TinyASR 不支持 {0}。"],
   "Subtitler preferences": ["Subtitler 설정", "Subtitlerの設定", "Subtitler 设置"],
   "Interface language": ["화면 언어", "表示言語", "界面语言"],
   "Translate automatically when a video opens": [
@@ -38,15 +53,16 @@ const phrases = {
   "Engines": ["엔진", "エンジン", "引擎"],
   "Transcription": ["받아쓰기", "文字起こし", "语音识别"],
   "Translation": ["번역", "翻訳", "翻译"],
-  "Whisper Base (local)": ["Whisper Base (로컬)", "Whisper Base (ローカル)", "Whisper Base (本地)"],
+  "Spoken language": ["음성 언어", "音声言語", "语音语言"],
+  "Auto (installed models) or en, ko, ja, zh": ["자동(설치된 모델) 또는 en, ko, ja, zh", "自動(インストール済み) または en, ko, ja, zh", "自动(已安装模型) 或 en, ko, ja, zh"],
   "External program / MLX": ["외부 프로그램 / MLX", "外部プログラム / MLX", "外部程序 / MLX"],
   "Speech worker": ["받아쓰기 프로그램", "音声認識プログラム", "语音识别程序"],
   "Text worker": ["번역 프로그램", "翻訳プログラム", "翻译程序"],
   "Full executable path": ["실행 파일의 절대 경로", "実行ファイルの絶対パス", "可执行文件的绝对路径"],
-  "Built-in engines run on this Mac. Apple requires installed language models. Whisper identifies the spoken language.": [
-    "기본 제공 엔진은 이 Mac에서 실행됩니다. Apple 엔진은 언어 모델을 설치해야 합니다. 음성 언어는 Whisper가 감지합니다.",
-    "内蔵エンジンはこのMac上で動作します。Appleのエンジンには言語モデルのインストールが必要です。音声の言語はWhisperが判定します。",
-    "内置引擎在这台 Mac 上运行。使用 Apple 引擎前需安装语言模型。Whisper 负责识别语音的语言。"
+  "Built-in engines run on this Mac. Apple requires installed language models.": [
+    "기본 제공 엔진은 이 Mac에서 실행됩니다. Apple 엔진은 언어 모델을 설치해야 합니다.",
+    "内蔵エンジンはこのMac上で動作します。Appleのエンジンには言語モデルのインストールが必要です。",
+    "内置引擎在这台 Mac 上运行。使用 Apple 引擎前需安装语言模型。"
   ],
   "Only choose trusted programs. A speech worker receives audio, and a translation worker receives text. They may send data to other services.": [
     "신뢰할 수 있는 프로그램만 선택하세요. 받아쓰기 프로그램에는 오디오가, 번역 프로그램에는 텍스트가 전달됩니다. 프로그램이 이를 외부 서비스로 전송할 수 있습니다.",
@@ -136,19 +152,17 @@ const phrases = {
     "FFmpegで選択中の音声トラックをデコードできませんでした。",
     "FFmpeg 无法解码所选音轨。"
   ],
-  "Could not load Silero VAD.": ["Silero VAD를 불러오지 못했습니다.", "Silero VADを読み込めませんでした。", "无法加载 Silero VAD。"],
   "Voice detection failed.": ["음성 구간 감지에 실패했습니다.", "発話区間を検出できませんでした。", "语音片段检测失败。"],
-  "Could not load the multilingual Whisper model.": [
-    "Whisper 다국어 모델을 불러오지 못했습니다.", "Whisperの多言語モデルを読み込めませんでした。", "无法加载 Whisper 多语言模型。"
+  "Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.": [
+    "음성을 감지하지 못했습니다. 설정에서 음성 언어를 지정하고 Apple Speech 모델을 확인하세요.",
+    "音声を検出できません。設定で音声言語を指定し、Apple Speechモデルを確認してください。",
+    "无法检测语音。请在设置中指定语音语言并检查 Apple Speech 模型。"
   ],
-  "Could not analyze the audio.": ["오디오를 분석하지 못했습니다.", "音声を解析できませんでした。", "无法分析音频。"],
-  "Cannot detect the spoken language.": ["음성 언어를 감지할 수 없습니다.", "音声の言語を判定できません。", "无法检测语音的语言。"],
   "Missing spoken language.": ["음성 언어 정보가 없습니다.", "音声の言語情報がありません。", "缺少语音的语言信息。"],
-  "Whisper transcription failed.": ["Whisper 받아쓰기에 실패했습니다.", "Whisperでの文字起こしに失敗しました。", "Whisper 语音识别失败。"],
-  "Apple Speech does not support {0} on this Mac. Select Whisper in preferences.": [
-    "이 Mac의 Apple Speech는 {0} 언어를 지원하지 않습니다. 설정에서 Whisper를 선택하세요.",
-    "このMacのApple Speechは{0}に対応していません。設定でWhisperを選んでください。",
-    "这台 Mac 上的 Apple Speech 不支持 {0}。请在设置中选择 Whisper。"
+  "Apple Speech does not support {0} on this Mac. Select an external speech worker.": [
+    "이 Mac의 Apple Speech는 {0} 언어를 지원하지 않습니다. 외부 받아쓰기 프로그램을 선택하세요.",
+    "このMacのApple Speechは{0}に対応していません。外部の文字起こしプログラムを選択してください。",
+    "这台 Mac 上的 Apple Speech 不支持 {0}。请选择外部语音识别程序。"
   ],
   "Missing {0} model. Choose Download Apple Speech model and resume in the Plugin menu.": [
     "{0} 모델이 없습니다. 플러그인 메뉴에서 'Apple Speech 모델 다운로드 후 이어서 작업'을 선택하세요.",

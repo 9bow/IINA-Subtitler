@@ -20,7 +20,7 @@ struct Translate {
                       dataDirectory: "", outputDirectory: "", target: "ko", ffmpeg: "", recognizer: "apple",
                       translator: apple ? "apple" : "external", recognizerPath: "", translatorPath: args[1],
                       installSpeech: false)
-        let engines = try Engines(job: job, bin: URL(fileURLWithPath: "."), target: Language(job.target))
+        let engines = try Engines(job: job, target: Language(job.target))
         signal(SIGPIPE, SIG_IGN)
         while let line = readLine() {
             let start = ProcessInfo.processInfo.systemUptime

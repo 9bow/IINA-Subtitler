@@ -1,6 +1,6 @@
 # Speech and translation workers
 
-Built-in transcription uses Apple Speech or the included multilingual Whisper Base Q8_0 model. Built-in translation uses Apple's installed translation models. Both choices are independent. Local speech detection and language identification run before either worker receives input.
+Built-in transcription uses Apple Speech or an optional TinyASR model. Built-in translation uses Apple's installed translation models. Both choices are independent. Local speech detection and language identification run before either worker receives input.
 
 ## Connect an external engine
 
@@ -22,29 +22,14 @@ Each **translation** request contains only these fields.
 
 Return a string in `text`, for example `{"text":"Good morning."}`, or return `{"error":"Model unavailable"}`. An empty speech reply indicates no usable speech. An empty translation is an error. The helper supplies timing and numbering. Do not return SRT, Markdown or progress messages.
 
-## MLX Whisper on Apple Silicon
+## TinyASR
 
-The [included Python adapter](../examples/mlx_whisper_worker.py) was tested with Python 3.12, mlx-whisper 0.4.3 and MLX 0.33.0. This is optional. From a local checkout, prepare a virtual environment and model directory, for example with the following commands. These downloads are separate from the built-in engines.
+In the plugin settings, choose a model under **TinyASR** and click **Download**. Wait for **Ready**, then select the engines you want. Downloads do not change your engine selections.
 
-```sh
-python3.12 -m venv --copies .build/mlx-env
-.build/mlx-env/bin/python -m pip install mlx-whisper==0.4.3 mlx==0.33.0
-.build/mlx-env/bin/hf download mlx-community/whisper-base-mlx \
-  config.json weights.npz --local-dir .build/mlx-base
-```
-
-Make a launcher such as `run-mlx` using your absolute checkout directory. Give it execute permission with `chmod +x run-mlx` and enter its full path under **Speech worker**.
-
-```sh
-#!/bin/sh
-root="/absolute/path/to/IINA-Subtitler"
-export HF_HUB_OFFLINE=1
-exec "$root/.build/mlx-env/bin/python" "$root/examples/mlx_whisper_worker.py" "$root/.build/mlx-base"
-```
-
-For the larger model in the [comparison](validation.md), download `mlx-community/whisper-large-v3-turbo-q4` to a separate directory and use a different launcher path. The launcher path is part of the progress key. Changing the model behind an unchanged path can reuse an earlier translation.
-
-An external translation worker can use the same protocol with its own local model or service. Select it only if you trust its data handling, network use and cost policy. The bundled plugin makes no automatic fallback to a remote provider.
+- For detection alone, select TinyLID (about 4 MB). Leave the spoken language blank.
+- For transcription, select the spoken language (English, Korean, Japanese or Mandarin). The first language also fetches TinyLID and the shared Silero model as needed. Later languages add only their own files. TinyLID is a classifier and cannot transcribe audio by itself.
+- The helper downloads from [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models). It checks the compressed SHA-256 before extracting each file, then atomically moves it into the plugin data directory. Requesting a model again verifies the saved files and repairs missing or corrupt ones. Playback is offline. No external dynamic library or Python installation is needed for these models.
+- If detection is wrong, enter a language code in **Spoken language**. Changing this override, the automatic detector or the recognition engine separates cached subtitles.
 
 ## MLX translation on Apple Silicon
 

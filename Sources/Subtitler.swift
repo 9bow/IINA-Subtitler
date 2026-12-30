@@ -1,5 +1,4 @@
 import Foundation
-import whisper
 
 struct Status: Encodable {
     let state: String
@@ -8,6 +7,7 @@ struct Status: Encodable {
     let completed: Int
     let message: String?
     var failure: Failure?
+    var stage: String?
 }
 
 final class Subtitler {
@@ -16,12 +16,10 @@ final class Subtitler {
     let target: Language
     let storage: Storage
     let engines: Engines
-    let bin: URL
     var progress = Progress()
 
-    init(control: URL, bin: URL) throws {
+    init(control: URL) throws {
         self.control = control
-        self.bin = bin
         job = try Self.read(control)
         guard job.media.hasPrefix("/"), job.audio.hasPrefix("/"), job.dataDirectory.hasPrefix("/"),
               job.outputDirectory.isEmpty || job.outputDirectory.hasPrefix("/"), job.duration > 0 else {
@@ -29,16 +27,16 @@ final class Subtitler {
         }
         target = try Language(job.target)
         storage = try Storage(job, target: target)
-        engines = Engines(job: job, bin: bin, target: target)
+        engines = Engines(job: job, target: target)
     }
 
     static func read(_ url: URL) throws -> Job {
         try JSONDecoder().decode(Job.self, from: Data(contentsOf: url))
     }
 
-    func report(_ state: String, path: URL? = nil) throws {
+    func report(_ state: String, path: URL? = nil, stage: String? = nil) throws {
         let status = Status(state: state, path: path?.path, count: progress.cues.count,
-                            completed: progress.completed, message: nil)
+                            completed: progress.completed, message: nil, stage: stage)
         try JSONEncoder().encode(status).write(to: control.appendingPathExtension("status"), options: .atomic)
     }
 
@@ -60,7 +58,8 @@ final class Subtitler {
             try storage.save(progress, publish: true)
             try report("running", path: storage.partial)
         }
-        let detector = try VoiceDetector(bin: bin)
+        try report("running", path: progress.cues.isEmpty ? nil : storage.partial, stage: "audio")
+        let detector = VoiceDetector()
         var priority = job.position
         var sequence = job.sequence
 
@@ -98,7 +97,8 @@ final class Subtitler {
                 }
                 if progress.source == nil && !speech.isEmpty {
                     let voice = speech.flatMap { samples[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
-                    let source = try engines.identify(voice)
+                    try report("running", stage: "language")
+                    let source = try await engines.identify(voice)
                     if source.code == target.code {
                         try storage.finish(progress)
                         try report("same")
@@ -137,8 +137,11 @@ final class Subtitler {
 
     func subtitle(_ samples: [Float], start: Int, end: Int) async throws -> Cue? {
         guard let source = progress.source else { throw Failure("Missing spoken language.") }
+        let partial = progress.cues.isEmpty ? nil : storage.partial
+        try report("running", path: partial, stage: "speech")
         let text = try await engines.transcribe(samples, source: source).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { return nil }
+        try report("running", path: partial, stage: "translation")
         let translated = try await engines.translate(text, source: source)
             .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         guard !translated.isEmpty else { throw Failure("The translation engine returned no text.") }
@@ -149,11 +152,20 @@ final class Subtitler {
 @main
 struct Main {
     static func main() async {
-        guard CommandLine.arguments.count == 2 else { exit(64) }
+        let args = CommandLine.arguments
+        if args.count == 4 && args[1] == "--install" {
+            do {
+                try await TinyModels.install(args[2], in: args[3])
+                return
+            } catch {
+                let info = error as NSError
+                print(info.domain, info.code)
+                exit(1)
+            }
+        }
+        guard args.count == 2 else { exit(64) }
         let control = URL(fileURLWithPath: CommandLine.arguments[1])
-        let bin = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
         signal(SIGPIPE, SIG_IGN)
-        whisper_log_set({ _, _, _ in }, nil)
 
         // IINA has no process handle in utils.exec. Stop even if the window vanishes mid-inference.
         let parent = getppid()
@@ -162,13 +174,13 @@ struct Main {
         timer.setEventHandler {
             guard parent != 1, getppid() == parent,
                   let attributes = try? FileManager.default.attributesOfItem(atPath: control.path),
-                  let updated = attributes[.modificationDate] as? Date,
-                  updated.timeIntervalSinceNow > -30 else { exit(0) }
+                  let updated = attributes[.modificationDate] as? Date else { exit(0) }
+            if updated.timeIntervalSinceNow <= -30 { exit(75) }
         }
         timer.resume()
         defer { timer.cancel() }
         do {
-            try await Subtitler(control: control, bin: bin).run()
+            try await Subtitler(control: control).run()
         } catch {
             if FileManager.default.fileExists(atPath: control.path) {
                 let status = Status(state: "error", path: nil, count: 0, completed: 0,

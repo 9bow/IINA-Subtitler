@@ -8,7 +8,7 @@ struct AppleSpeech {
     init(source: String, install: Bool = false) async throws {
         guard SpeechTranscriber.isAvailable,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: source)) else {
-            throw Failure("Apple Speech does not support {0} on this Mac. Select Whisper in preferences.", source)
+            throw Failure("Apple Speech does not support {0} on this Mac. Select an external speech worker.", source)
         }
         let module = SpeechTranscriber(locale: locale, preset: .transcription)
         if !(await SpeechTranscriber.installedLocales.contains { $0.identifier == locale.identifier }) {
@@ -29,26 +29,54 @@ struct AppleSpeech {
     }
 
     func transcribe(_ samples: [Float]) async throws -> String {
+        try await recognize(samples).text
+    }
+
+    // Compare the same short speech sample across installed input locales.
+    static func identify(_ samples: [Float]) async throws -> String {
+        let installed = await SpeechTranscriber.installedLocales
+        let codes = Set(installed.compactMap { $0.language.languageCode?.identifier })
+        let clip = Array(samples.prefix(6 * 16000))
+        var best: (code: String, score: Double)?
+        for code in codes.sorted() {
+            try Task.checkCancellation()
+            guard let model = try? await AppleSpeech(source: code),
+                  let result = try? await model.recognize(clip), !result.text.isEmpty else { continue }
+            if result.score > (best?.score ?? 0) { best = (code, result.score) }
+        }
+        guard let best else { throw Failure("Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.") }
+        return best.code
+    }
+
+    private func recognize(_ samples: [Float]) async throws -> (text: String, score: Double) {
         guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
               let channel = buffer.int16ChannelData?[0] else { throw Failure("Cannot prepare audio for Apple Speech.") }
         buffer.frameLength = buffer.frameCapacity
         for i in samples.indices {
             channel[i] = Int16(clamping: Int(max(-1, min(1, samples[i])) * 32767))
         }
-        let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
+        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [],
+            reportingOptions: [], attributeOptions: [.transcriptionConfidence])
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let input = AsyncStream<AnalyzerInput> { stream in
             stream.yield(AnalyzerInput(buffer: buffer))
             stream.finish()
         }
-        async let text = transcriber.results.reduce(into: "") { result, segment in
-            result += String(segment.text.characters)
+        async let text = transcriber.results.reduce(into: (text: "", total: 0.0, count: 0)) { result, segment in
+            result.text += String(segment.text.characters)
+            for run in segment.text.runs {
+                if let confidence = run.transcriptionConfidence {
+                    result.total += Double(confidence)
+                    result.count += 1
+                }
+            }
         }
         if let last = try await analyzer.analyzeSequence(input) {
             try await analyzer.finalizeAndFinish(through: last)
         } else {
             await analyzer.cancelAndFinishNow()
         }
-        return try await text
+        let result = try await text
+        return (result.text, result.total / Double(max(1, result.count)))
     }
 }
