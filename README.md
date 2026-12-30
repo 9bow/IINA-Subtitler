@@ -12,7 +12,7 @@ Open a local video in IINA to generate a translated UTF-8 SRT from its selected 
 4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Choose the interface and subtitle languages independently. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
 5. Open a video. If the speech model is missing, choose **Download Apple Speech model and resume** in the Plugin menu. This explicitly requests Apple's download for the detected source language. To download a missing input model, enter the source code in **Spoken language** first. Install the required translation languages under System Settings > General > Language & Region > Translation Languages.
 
-The helper is ad hoc signed and has no Developer ID notarization. For version 1.2.0, use `shasum -a 256 -c IINA-Subtitler-1.2.0-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+The helper is ad hoc signed and has no Developer ID notarization. For version 1.2.1, use `shasum -a 256 -c IINA-Subtitler-1.2.1-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
 
 ## Languages
 
@@ -22,7 +22,7 @@ The helper is ad hoc signed and has no Developer ID notarization. For version 1.
 
 ## Optional models
 
-Choose **Language detection** and **Transcription** independently. Both default to Apple Speech. Previous unsupported engine selections fall back to Apple. Leave **Spoken language** empty for detection. The [TinyASR model guide](docs/engines.md#tinyasr) explains how to download only what you need. **Show last error** displays the latest local diagnostic. See [1.2.0 tests](docs/recovery.md).
+Choose **Language detection** and **Transcription** independently. Automatic detection prefers a verified local TinyLID model and otherwise uses Apple Speech. Transcription defaults to Apple Speech. See the [four-language comparison](docs/speech-comparison.md). Previous unsupported engine selections fall back to Apple. Leave **Spoken language** empty for detection. The [TinyASR model guide](docs/engines.md#tinyasr) explains how to download only what you need. **Show last error** displays the latest local diagnostic. See [1.2.0 tests](docs/recovery.md).
 
 ## Playback and recovery
 
@@ -61,7 +61,7 @@ See the [engine comparison and validation notes](docs/validation.md), [worker pr
 
 ## Releases
 
-Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.2.0 scripts/package-release.sh` for version 1.2.0 and writes the installer and checksum to `.build/release/`.
+Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.2.1 scripts/package-release.sh` for version 1.2.1 and writes the installer and checksum to `.build/release/`.
 
 The manual [Build Release workflow](.github/workflows/release.yml) follows [OST's release workflow](https://github.com/9bow/OST/blob/main/.github/workflows/release.yml). By default it tests and packages on macOS and retains the artifacts for seven days. To create a new GitHub release, dispatch it against the pushed version tag with `gh workflow run release.yml --ref vX.Y.Z -f publish=true`. Only the publishing job has write access. It checks the checksum and requires an existing tag that matches the manifest. Pushing a branch or tag alone does not run the workflow.
 

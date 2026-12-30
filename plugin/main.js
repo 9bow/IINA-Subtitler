@@ -173,7 +173,7 @@ function start(manual, installSpeech) {
     outputDirectory: path("outputDirectory"),
     target: value("target"),
     source: value("source"),
-    detector: value("detector") === "tiny" ? "tiny" : "apple",
+    detector: ["auto", "tiny"].includes(value("detector")) ? value("detector") : "apple",
     recognizer: ["tiny", "external"].includes(value("recognizer")) ? value("recognizer") : "apple",
     translator: value("translator"),
     recognizerPath: value("recognizer") === "external" ? path("recognizerPath") : "",

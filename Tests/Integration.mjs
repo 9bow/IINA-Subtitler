@@ -105,6 +105,9 @@ test("silence and a matching spoken language do not invoke external engines", as
   assert.equal(silent.path, undefined);
   const same = await launch("same", { target: "en-GB", outputDirectory: "" }).wait();
   assert.equal(same.state, "same");
+  const automatic = await launch("no-model", { detector: "auto", target: "en" }).wait();
+  assert.equal(automatic.state, "same");
+  assert.ok(!fs.existsSync(path.join(root, "no-model", "TinyASR")));
   assert.equal(calls(), before);
   assert.equal(fs.readdirSync(root).some(f => f.endsWith(".srt")), false);
 });

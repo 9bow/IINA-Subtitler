@@ -375,6 +375,7 @@ test("manual start works with auto-start off, and stop and errors release the jo
 });
 
 test("independent language detection and speech settings migrate retired choices to Apple", () => {
+  assert.equal(player().open().config().detector, "auto");
   for (const [detector, recognizer] of [["apple", "tiny"], ["tiny", "apple"], ["tiny", "tiny"], ["apple", "retired"]]) {
     const p = player();
     Object.assign(p.settings, { detector, recognizer });

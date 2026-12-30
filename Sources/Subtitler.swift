@@ -20,7 +20,13 @@ final class Subtitler {
 
     init(control: URL) throws {
         self.control = control
-        job = try Self.read(control)
+        var request = try Self.read(control)
+        // Resolve before opening storage so automatic and explicit selections share checkpoints.
+        if request.detector == "auto", (request.source ?? "").isEmpty {
+            let lid = try TinyModels.path("lid", in: request.dataDirectory)
+            request.detector = TinyModels.verified(lid) ? "tiny" : "apple"
+        }
+        job = request
         guard job.media.hasPrefix("/"), job.audio.hasPrefix("/"), job.dataDirectory.hasPrefix("/"),
               job.outputDirectory.isEmpty || job.outputDirectory.hasPrefix("/"), job.duration > 0 else {
             throw Failure("Open a local video and use an absolute output directory.")

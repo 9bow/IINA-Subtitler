@@ -24,7 +24,7 @@ Return a string in `text`, for example `{"text":"Good morning."}`, or return `{"
 
 ## TinyASR
 
-In the plugin settings, choose a model under **TinyASR** and click **Download**. Wait for **Ready**, then select the engines you want. Downloads do not change your engine selections.
+In the plugin settings, choose a model under **TinyASR** and click **Download**. Wait for **Ready**, then select the engines you want. Automatic detection uses TinyLID once its local checksum matches, including after a speech model download. It falls back to Apple Speech if the model or checksum is missing or damaged. Explicit choices stay fixed. The effective detector determines which checkpoint to resume. Choose the previous detector to finish an older job if the automatic choice changes.
 
 - For detection alone, select TinyLID (about 4 MB). Leave the spoken language blank.
 - For transcription, select the spoken language (English, Korean, Japanese or Mandarin). The first language also fetches TinyLID and the shared Silero model as needed. Later languages add only their own files. TinyLID is a classifier and cannot transcribe audio by itself.

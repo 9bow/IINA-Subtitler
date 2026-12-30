@@ -21,14 +21,18 @@ enum TinyModels {
         return URL(fileURLWithPath: directory).appendingPathComponent("TinyASR/" + revision + "/" + file)
     }
 
+    static func verified(_ url: URL) -> Bool {
+        guard let expected = try? String(contentsOf: url.appendingPathExtension("sha256"), encoding: .utf8),
+              let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return false }
+        return expected == digest(data)
+    }
+
     static func install(_ key: String, in directory: String) async throws {
         guard ["lid", "en", "ko", "ja", "zh"].contains(key) else { throw URLError(.badURL) }
         for item in key == "lid" ? ["lid"] : ["lid", "vad", key] {
             let url = try path(item, in: directory)
             let marker = url.appendingPathExtension("sha256")
-            if let expected = try? String(contentsOf: marker, encoding: .utf8),
-               let data = try? Data(contentsOf: url, options: .mappedIfSafe),
-               expected == digest(data) { continue }
+            if verified(url) { continue }
             try await download(item, in: directory)
             let hash = digest(try Data(contentsOf: url, options: .mappedIfSafe))
             try hash.write(to: marker, atomically: true, encoding: .utf8)
@@ -97,7 +101,15 @@ final class TinyRecognizer {
             throw Failure("TinyASR does not support {0} in this plugin.", source)
         }
         defer { tinyasr_file_free(file) }
-        tinyasr_file_push(file, samples, samples.count)
+        // Japanese TinyASR can drop the first speaker at a tight speech boundary.
+        // Pad only the recognizer input, preserving cue and checkpoint times.
+        if source == "ja" {
+            let silence = [Float](repeating: 0, count: 400 * samplesPerMS)
+            let padded = silence + samples + silence
+            tinyasr_file_push(file, padded, padded.count)
+        } else {
+            tinyasr_file_push(file, samples, samples.count)
+        }
         tinyasr_file_finish(file)
         struct Piece: Decodable {
             let text: String

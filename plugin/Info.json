@@ -1,7 +1,7 @@
 {
   "name": "IINA Subtitler",
   "identifier": "local.iina.subtitler",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": { "name": "IINA Subtitler contributors" },
   "description": "Translate the selected audio track into resumable SRT subtitles on your Mac.",
   "localized": {
@@ -19,7 +19,7 @@
     "outputDirectory": "",
     "target": "",
     "source": "",
-    "detector": "apple",
+    "detector": "auto",
     "modelRequest": "",
     "modelStatus": "",
     "lastFault": "",

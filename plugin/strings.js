@@ -3,6 +3,7 @@
 // English is the source and fallback. Keep columns in Korean, Japanese, Simplified Chinese order.
 const languages = ["ko", "ja", "zh-Hans"];
 const phrases = {
+  "Automatic (prefer installed TinyLID)": ["자동 (설치된 TinyLID 우선)", "自動 (導入済みのTinyLIDを優先)", "自动 (优先使用已安装的 TinyLID)"],
   "Language detection": ["언어 감지", "言語判定", "语言检测"],
   "Optional models": ["선택 모델", "追加モデル", "可选模型"],
   "Download": ["다운로드", "ダウンロード", "下载"],
