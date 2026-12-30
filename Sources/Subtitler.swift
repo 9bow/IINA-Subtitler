@@ -87,7 +87,9 @@ final class Subtitler {
                 let samples = try reader.read(milliseconds: requested)
                 let length = samples.count / samplesPerMS
                 let last = length < requested || cursor + length == gap.upperBound
-                var speech = try detector.speech(in: samples)
+                // Preserve the recorded level for language confidence and external workers.
+                let recovered = VoiceDetector.recoverOpening(samples)
+                var speech = try detector.speech(in: recovered)
                 var through = cursor
                 if lookback > 0 {
                     through += SpeechTiming.prioritize(&speech, at: lookback)
@@ -145,7 +147,8 @@ final class Subtitler {
                         let limit = index + 1 < speech.count ? speech[index + 1].lowerBound : max(consume, range.upperBound)
                         input = SpeechTiming.withContext(range, within: (through - cursor)..<limit)
                     }
-                    let pcm = Array(samples[(input.lowerBound * samplesPerMS)..<(input.upperBound * samplesPerMS)])
+                    let audio = job.recognizer == "external" ? samples : recovered
+                    let pcm = Array(audio[(input.lowerBound * samplesPerMS)..<(input.upperBound * samplesPerMS)])
                     let cue = try await subtitle(pcm, start: start, end: end)
                     try commit(through..<end, cue: cue)
                     through = end

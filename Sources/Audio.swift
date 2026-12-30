@@ -126,6 +126,33 @@ struct DetectionSample {
 }
 
 struct VoiceDetector {
+    // A click can veto the peak-based retry for an entire quiet introduction.
+    // Stop at normal audio and keep the same sample indices for cue timing.
+    static func recoverOpening(_ samples: [Float]) -> [Float] {
+        let block = 250 * samplesPerMS
+        var end = 0
+        var peak: Float = 0
+        var clicks: [Range<Int>] = []
+        while end + block <= samples.count {
+            let window = samples[end..<(end + block)]
+            if let first = window.firstIndex(where: { abs($0) > 0.005 }),
+               let last = window.lastIndex(where: { abs($0) > 0.005 }) {
+                guard last - first < 2 * samplesPerMS else { break }
+                clicks.append(first..<(last + 1))
+            }
+            for value in window where abs(value) <= 0.005 { peak = max(peak, abs(value)) }
+            end += block
+        }
+        guard end >= 1000 * samplesPerMS, peak >= 0.0001 else { return samples }
+        var result = samples
+        for click in clicks {
+            for i in click { result[i] = 0 }
+        }
+        let gain = min(1024, 0.35 / peak)
+        for i in 0..<end { result[i] *= gain }
+        return result
+    }
+
     func speech(in samples: [Float]) throws -> [Range<Int>] {
         let ranges = try detect(samples)
         // A louder speaker can hide quiet speech in the same window. Retry only

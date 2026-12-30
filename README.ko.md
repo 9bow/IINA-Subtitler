@@ -10,7 +10,7 @@ IINA에서 영상을 열면 선택한 오디오 트랙의 언어를 감지하고
 
 1. macOS 26 이상과 플러그인을 지원하는 IINA가 필요합니다. 설치 파일은 Apple Silicon과 Intel용 코드를 포함합니다. Apple Speech 지원 여부는 기기와 언어에 따라 다릅니다.
 2. FFmpeg가 없다면 `brew install ffmpeg`로 설치합니다. 기본 경로는 `/opt/homebrew/bin/ffmpeg`와 `/usr/local/bin/ffmpeg`입니다. 다른 경로에 설치했다면 설정에서 실행 파일의 절대 경로를 지정합니다.
-3. [최신 릴리스](https://github.com/9bow/IINA-Subtitler/releases/latest)에서 `.iinaplgz`와 `.sha256`을 같은 폴더에 내려받습니다. 1.3.2은 해당 폴더에서 `shasum -a 256 -c IINA-Subtitler-1.3.2-macos-universal.iinaplgz.sha256`으로 확인합니다. 소스 코드 압축 파일에는 실행 파일과 모델이 들어 있지 않습니다.
+3. [최신 릴리스](https://github.com/9bow/IINA-Subtitler/releases/latest)에서 `.iinaplgz`와 `.sha256`을 같은 폴더에 내려받습니다. 1.3.3은 해당 폴더에서 `shasum -a 256 -c IINA-Subtitler-1.3.3-macos-universal.iinaplgz.sha256`으로 확인합니다. 소스 코드 압축 파일에는 실행 파일과 모델이 들어 있지 않습니다.
 4. IINA의 설정 > 플러그인에서 로컬 패키지를 설치하고 **IINA Subtitler**를 활성화합니다. 플러그인 옆 정보 버튼을 누르고 **Settings**를 엽니다.
 5. **Interface language**에서 **한국어**를 선택합니다. 영어 영상을 한국어로 보려면 **자막 언어**도 **한국어**로 선택하고 영상을 엽니다. **SRT 저장 위치**를 비워 두면 영상과 같은 폴더에 저장합니다. 절대 경로나 `~/Movies/Subtitles` 형식도 사용할 수 있습니다.
 

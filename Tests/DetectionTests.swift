@@ -5,6 +5,17 @@ struct DetectionTests {
     static func main() async throws {
         let normal = [Float](repeating: 0.1, count: 48000)
         let later = normal.map { $0 * 2 }
+        let faint = [Float](repeating: 0.0003, count: 32000)
+        var clicked = faint + normal
+        clicked[200] = 0.9
+        clicked.replaceSubrange(6000..<6016, with: repeatElement(-0.8, count: 16))
+        let repaired = VoiceDetector.recoverOpening(clicked)
+        precondition(repaired.count == clicked.count && repaired[200] == 0 && repaired[6015] == 0)
+        precondition(repaired[201] > 0.1 && repaired.suffix(normal.count).elementsEqual(normal))
+        precondition(VoiceDetector.recoverOpening(normal) == normal)
+        var silence = [Float](repeating: 0, count: 32000)
+        silence[200] = 0.9
+        precondition(VoiceDetector.recoverOpening(silence) == silence)
         let first = DetectionSample(normal)
         let quiet = DetectionSample(normal.map { $0 * 0.001 })
         precondition(!first.weak && first.audio == normal)

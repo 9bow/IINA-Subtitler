@@ -130,6 +130,25 @@ test("a faint introduction uses later speech without consuming it or skipping th
   assert.equal(same.path, undefined);
 });
 
+test("Apple Speech recovers a faint opening with an isolated click", {
+  skip: !process.argv.includes("--apple")
+}, async () => {
+  const audio = path.join(root, "Click.mka");
+  const pcm = execFileSync("ffmpeg", ["-v", "error", "-i", voice, "-ar", "16000", "-ac", "1",
+    "-f", "f32le", "pipe:1"]);
+  const speech = new Float32Array(pcm.buffer, pcm.byteOffset, pcm.length / 4);
+  const samples = new Float32Array(24 * 16000);
+  samples.set(speech.map(x => x * 0.00045), 16000);
+  samples[200] = 0.9;
+  samples.set(speech, 14 * 16000);
+  execFileSync("ffmpeg", ["-v", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "pipe:0",
+    "-c:a", "pcm_s16le", audio], { input: Buffer.from(samples.buffer) });
+  const result = await launch("click", { audio, stream: "0:0", duration: 24000, source: "en",
+    recognizer: "apple", recognizerPath: "", translator: "apple", translatorPath: "" }).wait();
+  const starts = times(read(result.path));
+  assert.ok(starts[0] < 2 && starts.some(t => t >= 13), String(starts));
+});
+
 test("quiet speech is detected after normal speech without captioning trailing silence", async () => {
   const pathToAudio = path.join(root, "Quiet.mka");
   const bytes = execFileSync("ffmpeg", ["-v", "error", "-i", voice, "-ar", "16000", "-ac", "1",
