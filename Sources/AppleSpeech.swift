@@ -47,13 +47,13 @@ struct AppleSpeech {
     }
 
     // Compare the same short speech sample across installed input locales.
-    static func identify(_ samples: [Float], alternatives: [String: Float]? = nil) async throws -> String {
+    static func identify(_ samples: [Float], alternatives: [String: Float]? = nil) async throws -> LanguageGuess {
         let installed = await SpeechTranscriber.installedLocales
         let codes = Set(installed.compactMap { $0.language.languageCode?.identifier })
         // Only reconsider a weak, unavailable TinyLID winner. Never promote an
         // arbitrary installed language without acoustic support from both models.
         if let alternatives, let winner = alternatives.max(by: { $0.value < $1.value }),
-           codes.count < 2 || codes.contains(winner.key) { return winner.key }
+           codes.count < 2 || codes.contains(winner.key) { return LanguageGuess(code: winner.key, uncertain: true) }
         let clip = Array(samples.prefix(6 * 16000))
         let seconds = Double(clip.count) / 16000
         var best: (code: String, score: Double)?
@@ -70,7 +70,7 @@ struct AppleSpeech {
         guard let best, alternatives == nil || best.score >= 0.4 else {
             throw Failure("Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.")
         }
-        return best.code
+        return LanguageGuess(code: best.code, uncertain: best.score < 0.65)
     }
 
     private func recognize(_ samples: [Float]) async throws -> (text: String, score: Double) {

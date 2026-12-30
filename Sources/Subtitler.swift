@@ -106,7 +106,26 @@ final class Subtitler {
                 if progress.source == nil && !speech.isEmpty {
                     let voice = speech.flatMap { samples[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
                     try report("running", stage: "language")
-                    let source = try await engines.identify(voice)
+                    let source = try await engines.identify(voice) {
+                        // Peek into the existing decoder buffer without consuming or
+                        // checkpointing audio that still needs subtitles.
+                        let limit = min(gap.upperBound - cursor, consume + 24_000)
+                        var offset = consume
+                        var preview: [Float] = []
+                        while limit - offset >= 3000 {
+                            let end = min(limit, offset + 12_000)
+                            let buffered = try reader.read(milliseconds: end)
+                            let future = Array(buffered.dropFirst(offset * samplesPerMS))
+                            for range in try detector.speech(in: future) {
+                                preview += future[(range.lowerBound * samplesPerMS)..<(range.upperBound * samplesPerMS)]
+                                if preview.count >= 6000 * samplesPerMS { return preview }
+                            }
+                            if buffered.count < end * samplesPerMS || !DetectionSample(preview).weak { break }
+                            offset = end
+                        }
+                        return preview
+                    }
+                    if try Self.read(control).sequence != sequence { continue gaps }
                     progress.source = source.code
                     if source.code == target.code {
                         try storage.finish(progress)

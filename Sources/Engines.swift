@@ -62,15 +62,18 @@ final class Engines {
         self.target = target
     }
 
-    func identify(_ samples: [Float]) async throws -> Language {
-        if let source = job.source, !source.isEmpty { return try Language(source) }
+    private func detect(_ samples: [Float]) async throws -> LanguageGuess {
         if job.detector == "tiny" {
             let verify = job.recognizer == "apple" && job.installSpeech != true
-            let source = try await TinyModels.identify(samples, in: job.dataDirectory,
-                                                       checkApple: verify, target: target.code)
-            return try Language(source)
+            return try await TinyModels.identify(samples, in: job.dataDirectory,
+                                                 checkApple: verify, target: target.code)
         }
-        return try await Language(AppleSpeech.identify(samples))
+        return try await AppleSpeech.identify(samples)
+    }
+
+    func identify(_ voice: [Float], preview: () throws -> [Float]) async throws -> Language {
+        if let source = job.source, !source.isEmpty { return try Language(source) }
+        return try await DetectionSample(voice).identify(preview: preview, detect: detect)
     }
 
     func transcribe(_ samples: [Float], source: String) async throws -> String {

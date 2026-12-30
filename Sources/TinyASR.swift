@@ -70,7 +70,7 @@ enum TinyModels {
     }
 
     static func identify(_ samples: [Float], in directory: String, checkApple: Bool = false,
-                         target: String? = nil) async throws -> String {
+                         target: String? = nil) async throws -> LanguageGuess {
         let url = try path("lid", in: directory)
         guard let data = try? Data(contentsOf: url),
               let model = data.withUnsafeBytes({ tinylid_load($0.bindMemory(to: UInt8.self).baseAddress, data.count) })
@@ -92,7 +92,7 @@ enum TinyModels {
            let confirmed = try? await AppleSpeech.identify(samples, alternatives: languages) {
             return confirmed
         }
-        return best.key
+        return LanguageGuess(code: best.key, uncertain: best.value < 0.5)
     }
 }
 

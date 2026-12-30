@@ -1,0 +1,34 @@
+# Quiet or noisy openings
+
+Previously, the first detected speech in the first usable decoder window determined the language of the entire job. This could select a missing speech model or skip translation when the guess matched the target. The existing gain retry helped find speech boundaries but passed the original quiet samples to language identification.
+
+The helper now checks the following before recording the source or declaring a target match.
+
+- A clip under three seconds or below 0.01 RMS (about -40 dBFS) gets a second sample if one is available. For quiet samples, the detector aims for 0.025 RMS with gain limited to 128 and samples clamped to the input range. The gain does not affect playback or the audio sent for transcription.
+- For other clips, a confident first guess returns immediately. A failed or uncertain result can trigger the same check. Thresholds are 0.50 for TinyLID and 0.65 for the adjusted Apple score. Apple confirmation of an unavailable TinyLID language uses the Apple score.
+- The helper peeks at up to two additional 12-second windows from the current unprocessed gap. It does not wait for playback to advance. Only a sufficiently long and audible sample with a confident result can replace the opening. Without such a result it keeps the original decision or tries the gain-adjusted opening. If neither works, normal detection errors still apply.
+- The read uses the existing decoder buffer. It does not consume the preview, create cues, or mark it complete. A pending seek is checked again before saving the decision. An explicit spoken language or a checkpoint with a known language bypasses detection.
+
+## Validation
+
+Compare the packaged 1.3.1 helper and a local universal build with Apple Speech and Apple Translation targeting Korean. Run each input twice per build, once with Apple detection and once with automatic detection and a verified TinyLID. Alternate build order across inputs. Use separate output and checkpoint paths for each job. This measures the native helper, not IINA window or rendering time.
+
+The 12 inputs use mono 16 kHz PCM from [an interview](https://commons.wikimedia.org/?curid=54292080) and [a diner visit](https://commons.wikimedia.org/?curid=53786256). Use interview seconds 12-18 as the main opening and seconds 25-32 as the clearer follow-up starting at 13 seconds. Peak-normalize each excerpt to 0.86 before mixing. The conditions are:
+
+- Clean, gain 0.002, gain 0.00045, and gain 0.00045 with one 0.9 impulse at sample 200.
+- First 625 ms, and first 1250 ms at gain 0.005.
+- Gain 0.04 plus a 90 Hz sine of amplitude 0.035, and gain 0.06 plus white noise with standard deviation 0.009 (NumPy default_rng seed 1).
+- Diner seconds 0-6, 30-37 and 49-55 as openings.
+- A six-second control with gain 0.002 and no later audio.
+
+Except for the short control, each file lasts 21 seconds. Count a correct run only when the reported source is English and a Korean SRT is produced. Failures and wrong source languages count as misses. Compare time from process launch to the first published subtitle on paired successes only, polling at 15 ms intervals. These are repeated English excerpts under controlled conditions, not independent language samples.
+
+| Mode | 1.3.1 correct | Updated correct | Paired first subtitle median, 1.3.1 | Updated median |
+|---|---:|---:|---:|---:|
+| Automatic | 8/12 | 12/12 | 1134 ms | 1195 ms |
+| Apple | 10/12 | 12/12 | 1632 ms | 2378 ms |
+| Combined | 18/24 | 24/24 | 1422 ms | 1523 ms |
+
+Automatic detection previously selected unsupported or missing recognizers on the short quiet, impulse, extremely quiet and white noise inputs. Apple misidentified the impulse and white noise cases as Chinese and Japanese. The six recovered jobs published their first subtitle in a median of 1224 ms. The second check can add latency, particularly when Apple must compare installed languages twice. The figures are single paired observations per condition on this Mac. They do not measure transcript or translation fidelity.
+
+The local universal package also passed 15 integration tests including a quiet opening followed by speech at 14.5 seconds, matching-language skipping, seeking and interrupted job recovery. The new deterministic tests cover the early return on clear audio, a failed first detector, unreliable previews and a short recording with no more speech.

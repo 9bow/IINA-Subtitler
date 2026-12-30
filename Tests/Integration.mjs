@@ -113,6 +113,23 @@ test("silence and a matching spoken language do not invoke external engines", as
   assert.equal(fs.readdirSync(root).some(f => f.endsWith(".srt")), false);
 });
 
+test("a faint introduction uses later speech without consuming it or skipping the opening", async () => {
+  const audio = path.join(root, "Intro.mka");
+  execFileSync("ffmpeg", ["-v", "error", "-i", voice, "-filter_complex",
+    "[0:a]aresample=16000,asplit=2[a][b];[a]atrim=duration=1.8,volume=0.005[intro];" +
+    "[b]adelay=14500:all=1[clear];[intro][clear]amix=inputs=2:normalize=0[out]",
+    "-map", "[out]", "-c:a", "pcm_s16le", audio]);
+  const input = { audio, stream: "0:0", duration: 21000, detector: "auto" };
+  const result = await launch("intro", input).wait();
+  assert.equal(result.detected, "en");
+  const starts = times(read(result.path));
+  assert.ok(starts[0] < 2 && starts.some(t => t >= 14), String(starts));
+  assert.equal(result.completed, input.duration);
+  const same = await launch("intro-match", { ...input, target: "en" }).wait();
+  assert.equal(same.state, "same");
+  assert.equal(same.path, undefined);
+});
+
 test("quiet speech is detected after normal speech without captioning trailing silence", async () => {
   const pathToAudio = path.join(root, "Quiet.mka");
   const bytes = execFileSync("ffmpeg", ["-v", "error", "-i", voice, "-ar", "16000", "-ac", "1",

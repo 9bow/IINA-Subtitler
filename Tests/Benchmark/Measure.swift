@@ -49,9 +49,9 @@ struct Measure {
                     let voice = ranges.flatMap { audio[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
                     if !voice.isEmpty {
                         if args[2] == "tiny-detect" || args[2] == "hybrid" {
-                            text = try await TinyModels.identify(voice, in: args[3], checkApple: args[2] == "hybrid")
+                            text = try await TinyModels.identify(voice, in: args[3], checkApple: args[2] == "hybrid").code
                         } else {
-                            text = try await AppleSpeech.identify(voice)
+                            text = try await AppleSpeech.identify(voice).code
                         }
                     }
                 }

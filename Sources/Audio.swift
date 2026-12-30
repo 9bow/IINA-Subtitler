@@ -78,6 +78,52 @@ private final class SpeechWindows: NSObject, SNResultsObserving {
     }
 }
 
+struct LanguageGuess {
+    let code: String
+    let uncertain: Bool
+}
+
+struct DetectionSample {
+    let audio: [Float]
+    let weak: Bool
+
+    init(_ samples: [Float]) {
+        // RMS is less sensitive to a single click than peak normalization.
+        let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(1, samples.count)))
+        weak = samples.count < 3000 * samplesPerMS || rms < 0.01
+        if rms > 0 && rms < 0.01 {
+            let gain = min(128, 0.025 / rms)
+            audio = samples.map { max(-1, min(1, $0 * gain)) }
+        } else {
+            audio = samples
+        }
+    }
+
+    func identify(preview: () throws -> [Float],
+                  detect: ([Float]) async throws -> LanguageGuess) async throws -> Language {
+        // Avoid committing a weak guess (including a false target match) to the
+        // entire movie. Preserve the original decision if the preview is unusable.
+        var fallback: Result<LanguageGuess, Error>?
+        if !weak {
+            do {
+                let first = try await detect(audio)
+                if !first.uncertain { return try Language(first.code) }
+                fallback = .success(first)
+            } catch {
+                fallback = .failure(error)
+            }
+        }
+        try Task.checkCancellation()
+        let next = DetectionSample(try preview())
+        if !next.weak, let guess = try? await detect(next.audio), !guess.uncertain {
+            return try Language(guess.code)
+        }
+        try Task.checkCancellation()
+        if let fallback { return try Language(fallback.get().code) }
+        return try await Language(detect(audio).code)
+    }
+}
+
 struct VoiceDetector {
     func speech(in samples: [Float]) throws -> [Range<Int>] {
         let ranges = try detect(samples)
