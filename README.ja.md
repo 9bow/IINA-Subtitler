@@ -10,7 +10,7 @@ IINAに判定した言語と作成完了時の字幕件数を表示します。�
 
 1. macOS 26以降とプラグインに対応したIINAが必要です。パッケージにはApple Silicon用とIntel用のコードが含まれます。Apple Speechの対応状況は機種と言語によって異なります。
 2. FFmpegがなければ `brew install ffmpeg` でインストールします。`/opt/homebrew/bin/ffmpeg` と `/usr/local/bin/ffmpeg` を自動で探します。別の場所にある場合は設定で実行ファイルの絶対パスを指定します。
-3. [最新リリース](https://github.com/9bow/IINA-Subtitler/releases/latest)から `.iinaplgz` と `.sha256` を同じフォルダにダウンロードします。1.3.0の場合はそのフォルダで `shasum -a 256 -c IINA-Subtitler-1.3.0-macos-universal.iinaplgz.sha256` を実行して確認します。ソースコードのアーカイブには実行ファイルとモデルが含まれません。
+3. [最新リリース](https://github.com/9bow/IINA-Subtitler/releases/latest)から `.iinaplgz` と `.sha256` を同じフォルダにダウンロードします。1.3.1の場合はそのフォルダで `shasum -a 256 -c IINA-Subtitler-1.3.1-macos-universal.iinaplgz.sha256` を実行して確認します。ソースコードのアーカイブには実行ファイルとモデルが含まれません。
 4. IINAの設定 > プラグインでローカルパッケージをインストールし、**IINA Subtitler** を有効にします。プラグインの横の情報ボタンをクリックし、**Settings** を開きます。
 5. **Interface language** で **日本語** を選択します。英語の動画を日本語字幕で見るには、**字幕の言語** も **日本語** にして動画を開きます。**SRTの保存先** が空欄なら動画と同じフォルダに保存します。絶対パスや `~/Movies/Subtitles` の形式も使えます。
 

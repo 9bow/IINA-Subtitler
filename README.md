@@ -14,7 +14,7 @@ IINA shows the detected language and subtitle count on completion. It also disti
 4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Choose the interface and subtitle languages independently. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
 5. Open a video. If the speech model is missing, choose **Download Apple Speech model and resume** in the Plugin menu. This explicitly requests Apple's download for the detected source language. To download a missing input model, enter the source code in **Spoken language** first. Install the required translation languages under System Settings > General > Language & Region > Translation Languages.
 
-The helper is ad hoc signed and has no Developer ID notarization. For version 1.3.0, use `shasum -a 256 -c IINA-Subtitler-1.3.0-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+The helper is ad hoc signed and has no Developer ID notarization. For version 1.3.1, use `shasum -a 256 -c IINA-Subtitler-1.3.1-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
 
 ## Languages
 
@@ -63,7 +63,7 @@ See the [engine comparison and validation notes](docs/validation.md), [worker pr
 
 ## Releases
 
-Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.3.0 scripts/package-release.sh` for version 1.3.0 and writes the installer and checksum to `.build/release/`.
+Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.3.1 scripts/package-release.sh` for version 1.3.1 and writes the installer and checksum to `.build/release/`.
 
 The manual [Build Release workflow](.github/workflows/release.yml) follows [OST's release workflow](https://github.com/9bow/OST/blob/main/.github/workflows/release.yml). By default it tests and packages on macOS and retains the artifacts for seven days. To create a new GitHub release, dispatch it against the pushed version tag with `gh workflow run release.yml --ref vX.Y.Z -f publish=true`. Only the publishing job has write access. It checks the checksum and requires an existing tag that matches the manifest. Pushing a branch or tag alone does not run the workflow.
 

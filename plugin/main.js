@@ -15,6 +15,7 @@ const helper = entry && entry.startsWith("file://")
 
 let loaded = false;
 let pending = null;
+let completion = null;
 let active = null;
 let attached = null;
 let openedAt = 0;
@@ -107,6 +108,8 @@ function removeTemporary(path) {
 }
 
 function stop() {
+  if (completion !== null) clearTimeout(completion);
+  completion = null;
   if (pending !== null) clearTimeout(pending);
   pending = null;
   const job = active;
@@ -165,12 +168,24 @@ function refresh(job) {
   // A new target can match the audio even while an older translation is attached.
   if (status.state !== "running" && !status.path) detach();
   else display(job, status);
-  if (notice) core.osd(detected ? detected + " - " + notice : notice);
-  else if (detected && !job.announced) {
-    core.osd(detected);
-    job.announced = true;
+  if (status.state === "running") {
+    if (detected && !job.announced) {
+      core.osd(detected);
+      job.announced = true;
+    }
+    return;
   }
-  if (status.state !== "running") stop();
+  stop();
+  if (!notice) return;
+  const message = detected ? detected + " - " + notice : notice;
+  if (!status.path) return core.osd(message);
+  // IINA posts its own track OSD asynchronously after sub-add and sub-remove.
+  const timer = setTimeout(() => {
+    if (completion !== timer) return;
+    completion = null;
+    core.osd(message);
+  }, 500);
+  completion = timer;
 }
 
 function start(manual, installSpeech) {

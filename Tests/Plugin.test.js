@@ -427,12 +427,25 @@ test("language and completion notices survive skipped polls without repeating on
   p.tick(8);
   assert.deepEqual(p.osd, ["영어 감지", "영어 감지 - 자막 2개 생성 완료"]);
   p.open().send({ state: "complete", stage: "existing", count: 0, path: "/generated.srt" });
-  p.tick();
+  p.tick(2);
   assert.equal(p.osd.at(-1), "기존 자막을 불러왔습니다");
   p.open().send({ state: "same", detected: "ko" });
   p.tick();
   assert.match(p.osd.at(-1), /^한국어 감지 - /);
   p.open().send({ state: "complete", detected: "ja", count: 1, path: "/fast.srt" });
-  p.tick();
+  p.tick(2);
   assert.equal(p.osd.at(-1), "일본어 감지 - 자막 1개 생성 완료");
+});
+
+test("track changes precede the completion notice and closing cancels stale notices", () => {
+  for (const delayedRegistration of [true, false]) {
+    const p = player({ delayedRegistration });
+    p.open().send({ state: "complete", count: 2, path: "/old.srt" });
+    p.tick();
+    assert.equal(p.commands.at(-1)[0], "sub-add");
+    assert.deepEqual(p.osd, []);
+    p.events["mpv.end-file"]();
+    p.tick(4);
+    assert.deepEqual(p.osd, []);
+  }
 });

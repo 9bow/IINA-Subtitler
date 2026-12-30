@@ -59,3 +59,9 @@ The [per-clip counts and timings](dialogue.csv) contain no media or transcripts.
 The main gain was recovering missing subtitles. Over the 114 originally successful clips, WER fell by 0.29 percentage points and CER by 0.65 points. The six recovered tracks took 934 to 2708 ms. Do not interpret the overall median as a guarantee for low-confidence audio. In the later interview set the standalone detector labelled one music mix as Dutch. The assisted path recovered English, but the median rose by 179 ms.
 
 The aggregate hides tradeoffs. Korean WER increased by 1.67 points even though CER fell slightly. Four of the five net extra word edits came from a single solo clip where normalized characters were identical and only spacing changed. Mandarin latency increased by 85 ms. English diner clips with added music still had 68.00% WER. These results cover two English sources and paired mixes, not independent evidence across accents, environments or music genres.
+
+## 1.3.1 notice verification
+
+With the normal Apple translator restored and Korean selected, 1.3.0 generated and displayed Korean subtitles on the six recovered diner clips. The player could replace the completion message with its own subtitle selection notice. In 1.3.1, the plugin waits 500 ms after attaching the subtitle before showing completion and cancels a pending notice on a file change. This delay does not block displaying subtitles. The packaged native executable is byte-identical to 1.3.0. The full timed comparison above used 1.3.0, not a second timed pass of the UI patch.
+
+Verified on screen in IINA 1.5.2 with the Japanese interview and English diner footage. The English test showed the detected language, translated text, the native track notice and then the completion count. IINA truncates the middle of long notices in small windows. All 22 plugin tests and 14 package integration tests passed.
