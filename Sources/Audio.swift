@@ -90,7 +90,8 @@ struct DetectionSample {
     init(_ samples: [Float]) {
         // RMS is less sensitive to a single click than peak normalization.
         let rms = sqrt(samples.reduce(0) { $0 + $1 * $1 } / Float(max(1, samples.count)))
-        weak = samples.count < 3000 * samplesPerMS || rms < 0.01
+        // A steady noise floor can mask faint speech. Check more audio without raising the gain threshold.
+        weak = samples.count < 3000 * samplesPerMS || rms < 0.02
         if rms > 0 && rms < 0.01 {
             let gain = min(128, 0.025 / rms)
             audio = samples.map { max(-1, min(1, $0 * gain)) }

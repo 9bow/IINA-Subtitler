@@ -13,6 +13,14 @@ struct DetectionTests {
         precondition(DetectionSample([]).audio.isEmpty)
         let en = LanguageGuess(code: "en", uncertain: false)
         let weak = LanguageGuess(code: "ko", uncertain: true)
+        // Background noise can lift a faint voice above the gain threshold.
+        let noisy = [Float](repeating: 0.013, count: 124800)
+        let opening = DetectionSample(noisy)
+        precondition(opening.audio == noisy)
+        let confirmed = try await opening.identify(preview: { later }) { input in
+            input == later ? LanguageGuess(code: "zh", uncertain: false) : en
+        }
+        precondition(confirmed.code == "zh")
         let clean = try await first.identify(preview: { fatalError("unexpected read ahead") }) { _ in en }
         precondition(clean.code == "en")
         let recovered = try await first.identify(preview: { later }) { $0 == normal ? weak : en }
