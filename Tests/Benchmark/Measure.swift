@@ -16,9 +16,9 @@ struct Measurement: Encodable {
 struct Measure {
     static func main() async throws {
         let args = CommandLine.arguments
-        guard args.count >= 3, ["apple", "detect", "tiny", "tiny-detect", "external"].contains(args[2]),
+        guard args.count >= 3, ["apple", "detect", "tiny", "tiny-detect", "hybrid", "external"].contains(args[2]),
               ["apple", "detect"].contains(args[2]) || args.count == 4 else {
-            throw Failure("Pass clips.json and apple, detect, tiny, tiny-detect or external. Tiny models require the data directory. External requires a worker.")
+            throw Failure("Pass clips.json and apple, detect, tiny, tiny-detect, hybrid or external. Tiny models require the data directory. External requires a worker.")
         }
         let clips = try JSONDecoder().decode([Clip].self, from: Data(contentsOf: URL(fileURLWithPath: args[1])))
         guard let source = clips.first?.language, clips.allSatisfy({ $0.language == source }) else {
@@ -48,8 +48,11 @@ struct Measure {
                     let ranges = try VoiceDetector().speech(in: audio)
                     let voice = ranges.flatMap { audio[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
                     if !voice.isEmpty {
-                        if args[2] == "tiny-detect" { text = try TinyModels.identify(voice, in: args[3]) }
-                        else { text = try await AppleSpeech.identify(voice) }
+                        if args[2] == "tiny-detect" || args[2] == "hybrid" {
+                            text = try await TinyModels.identify(voice, in: args[3], checkApple: args[2] == "hybrid")
+                        } else {
+                            text = try await AppleSpeech.identify(voice)
+                        }
                     }
                 }
             } catch {

@@ -69,17 +69,30 @@ enum TinyModels {
         guard gzip.terminationStatus == 0, rename(tmp.path, dest.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 
-    static func identify(_ samples: [Float], in directory: String) throws -> String {
+    static func identify(_ samples: [Float], in directory: String, checkApple: Bool = false,
+                         target: String? = nil) async throws -> String {
         let url = try path("lid", in: directory)
         guard let data = try? Data(contentsOf: url),
               let model = data.withUnsafeBytes({ tinylid_load($0.bindMemory(to: UInt8.self).baseAddress, data.count) })
         else { throw Failure("Download {0} in Subtitler preferences.", "TinyLID") }
         defer { tinylid_free(model) }
-        var code = [CChar](repeating: 0, count: 32)
-        guard tinylid_detect(model, samples, samples.count, nil, &code, 32, nil) == 1 else {
+        var scores = [Float](repeating: 0, count: Int(tinylid_num_languages(model)))
+        var languages: [String: Float] = [:]
+        if tinylid_predict(model, samples, samples.count, 16000, 0, &scores) == 0 {
+            for (index, score) in scores.enumerated() {
+                guard let name = tinylid_language(model, UInt32(index)) else { continue }
+                let code = String(cString: name)
+                if code != "other" && code != "nospeech" { languages[code] = score }
+            }
+        }
+        guard let best = languages.max(by: { $0.value < $1.value }) else {
             throw Failure("Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.")
         }
-        return String(cString: code)
+        if checkApple, best.key != target, best.value < 0.5,
+           let confirmed = try? await AppleSpeech.identify(samples, alternatives: languages) {
+            return confirmed
+        }
+        return best.key
     }
 }
 

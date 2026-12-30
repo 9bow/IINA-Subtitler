@@ -4,6 +4,8 @@ English | [한국어](README.ko.md) | [日本語](README.ja.md) | [简体中文]
 
 Open a local video in IINA to generate a translated UTF-8 SRT from its selected audio track. Apple Speech and Apple Translation are the default engines. The plugin identifies the spoken language locally, skips matching languages, and loads subtitles while it works.
 
+IINA shows the detected language and subtitle count on completion. It also distinguishes existing subtitles, matching languages and silence. See the [playback comparison](docs/dialogue.md).
+
 ## Install
 
 1. Use macOS 26 or later and an IINA release with plugins. Validation used IINA 1.5.2, macOS 26.5.1 and Apple Silicon. The helper includes arm64 and x86_64 code. Apple Speech availability depends on the device and source language.
@@ -12,7 +14,7 @@ Open a local video in IINA to generate a translated UTF-8 SRT from its selected 
 4. In **Settings > Plugins**, click the information button beside **IINA Subtitler**, then **Settings**. Choose the interface and subtitle languages independently. Leave **Save SRT files in** blank for the movie folder. A full path or a path beginning with `~/` is also accepted.
 5. Open a video. If the speech model is missing, choose **Download Apple Speech model and resume** in the Plugin menu. This explicitly requests Apple's download for the detected source language. To download a missing input model, enter the source code in **Spoken language** first. Install the required translation languages under System Settings > General > Language & Region > Translation Languages.
 
-The helper is ad hoc signed and has no Developer ID notarization. For version 1.2.1, use `shasum -a 256 -c IINA-Subtitler-1.2.1-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
+The helper is ad hoc signed and has no Developer ID notarization. For version 1.3.0, use `shasum -a 256 -c IINA-Subtitler-1.3.0-macos-universal.iinaplgz.sha256`. If macOS blocks a downloaded build, review the sources and build it locally. The local installer is `dist/IINA-Subtitler.iinaplgz`.
 
 ## Languages
 
@@ -28,10 +30,10 @@ Choose **Language detection** and **Transcription** independently. Automatic det
 
 - **Generate or resume subtitles** applies current preferences to the open video. Automatic processing can be disabled independently. **Show subtitle progress** displays the current status and **Stop and keep progress** stops background work.
 - The helper streams the selected local audio input through FFmpeg, including a selected local external track. It uses mpv's FFmpeg stream index, with the audio ordinal as a fallback. The player can continue playing. Audio goes directly from the file to the helper, with no system audio capture or microphone access.
-- Apple SoundAnalysis detects speech in 500 ms windows. Apple Speech estimates the language by comparing transcription confidence on up to six seconds of speech across installed languages. Only installed languages can win, so a missing model may cause a wrong guess. Set **Spoken language** to an input code to bypass detection. Region variants of the same language are treated as a match. No SRT is generated for a match or for silence.
-- The detector retries quiet gaps of at least one second and windows with no detected speech, using up to 16 times the amplitude when there is enough headroom. Recognition and playback use the original signal.
+- Apple SoundAnalysis detects speech in 500 ms windows. Apple Speech compares transcription confidence across installed languages on up to six seconds of speech and discounts very short results. Only installed languages can win, so a missing model may cause a wrong guess. Set **Spoken language** to an input code to bypass detection. Region variants of the same language are treated as a match. No SRT is generated for a match or for silence.
+- The detector retries quiet gaps of at least one second and windows with no detected speech, using up to 16 times the amplitude when there is enough headroom. This gain applies only to detection. Apple transcription reduces rumble with a 120 Hz high-pass filter. Playback audio is unchanged.
 - For English, Japanese or Mandarin speech and Korean subtitles, the plugin prefers Apple Translation's low-latency strategy on macOS 26.4 or later when its language packs are installed. Other pairs and older systems keep the system strategy. See the [English comparison](docs/translation.md), [Japanese and Mandarin tests](docs/ja-zh.md) and [optional MLX worker](docs/engines.md#mlx-translation-on-apple-silicon).
-- Brief pauses up to 300 ms can stay within one phrase when the combined duration is at most 7.2 seconds. The built-in recognizers get up to 350 ms of extra audio on either side of an utterance. This context does not extend the subtitle or its recorded time range. External speech workers receive only the detected speech interval.
+- Brief pauses up to 300 ms can stay within one phrase when the combined duration is at most 7.2 seconds. Apple Speech can group neighbouring turns across gaps up to one second within an eight-second cue. The built-in recognizers get up to 350 ms of extra audio on either side of an utterance. This context does not extend the subtitle or its recorded time range. External speech workers receive only the detected speech interval.
 - A work file such as `Movie.Subtitler-<id>.ko-wip-.srt` appears after the first translated cue. Each completed section is saved with its media time. After a seek, the plugin looks back up to eight seconds in unprocessed audio to find the start of the current phrase. It translates that phrase first and fills earlier gaps later. Closing the window, switching files, switching audio tracks or quitting IINA preserves completed work. An interrupted utterance may be retried.
 - Reopening the same video with the same inputs and settings restores its cues and fills only unfinished intervals, including gaps before a seek. Saved cues keep their times and text. Speech detection can split the remaining audio differently when it restarts at a gap. Completion renames the work file to `Movie.Subtitler-<id>.ko.srt`. An existing final file is reused. Other subtitle files keep their original names and contents.
 - IINA can auto-select a nearby SRT from a different audio track. During the first two seconds of automatic processing, the plugin checks the first unconfirmed selection against its generated filename pattern for the current video. It deselects that track until the helper confirms the matching output. You can still select the file manually.
@@ -61,7 +63,7 @@ See the [engine comparison and validation notes](docs/validation.md), [worker pr
 
 ## Releases
 
-Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.2.1 scripts/package-release.sh` for version 1.2.1 and writes the installer and checksum to `.build/release/`.
+Work on `develop`. For a release, update `plugin/Info.json`, run the native tests, and promote the tested commit to `main`. Tag that commit with the matching `vX.Y.Z` version. A local release build runs with `IINA_RELEASE_TAG=v1.3.0 scripts/package-release.sh` for version 1.3.0 and writes the installer and checksum to `.build/release/`.
 
 The manual [Build Release workflow](.github/workflows/release.yml) follows [OST's release workflow](https://github.com/9bow/OST/blob/main/.github/workflows/release.yml). By default it tests and packages on macOS and retains the artifacts for seven days. To create a new GitHub release, dispatch it against the pushed version tag with `gh workflow run release.yml --ref vX.Y.Z -f publish=true`. Only the publishing job has write access. It checks the checksum and requires an existing tag that matches the manifest. Pushing a branch or tag alone does not run the workflow.
 

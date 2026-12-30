@@ -1,6 +1,6 @@
 # Validation and engine choice
 
-See the [1.2.1 speech comparison](speech-comparison.md) and the [1.2.0 recovery and model checks](recovery.md). The comparisons below describe earlier releases.
+See the [1.3.0 playback comparison](dialogue.md), the [1.2.1 speech comparison](speech-comparison.md) and the [1.2.0 recovery and model checks](recovery.md). The comparisons below describe earlier releases.
 
 See the [Japanese and Mandarin video tests](ja-zh.md) for the 1.1.1 Korean subtitle results.
 

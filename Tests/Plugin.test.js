@@ -176,7 +176,7 @@ test("auto-start selects ff-index instead of aid and defaults to Apple and the s
   job.send({ state: "same" });
   p.tick();
   assert.deepEqual(p.commands, []);
-  assert.deepEqual(p.osd, []);
+  assert.deepEqual(p.osd, ["The spoken language matches the target."]);
   assert.equal(p.files.size, 0);
 });
 
@@ -414,4 +414,25 @@ test("the global model installer only processes explicit, supported requests", a
   assert.deepEqual(Array.from(calls[0]), ["--install", "ja", "/plugins/.data/id/"]);
   assert.equal(calls.length, 1);
   assert.equal(settings.modelStatus, "ready:ja");
+});
+
+test("language and completion notices survive skipped polls without repeating on progress", () => {
+  const p = player();
+  p.settings.uiLanguage = "ko";
+  const job = p.open();
+  job.send({ state: "running", detected: "en", completed: 0, count: 0 });
+  p.tick(8);
+  assert.deepEqual(p.osd, ["영어 감지"]);
+  job.send({ state: "complete", detected: "en", count: 2, path: "/generated.srt" });
+  p.tick(8);
+  assert.deepEqual(p.osd, ["영어 감지", "영어 감지 - 자막 2개 생성 완료"]);
+  p.open().send({ state: "complete", stage: "existing", count: 0, path: "/generated.srt" });
+  p.tick();
+  assert.equal(p.osd.at(-1), "기존 자막을 불러왔습니다");
+  p.open().send({ state: "same", detected: "ko" });
+  p.tick();
+  assert.match(p.osd.at(-1), /^한국어 감지 - /);
+  p.open().send({ state: "complete", detected: "ja", count: 1, path: "/fast.srt" });
+  p.tick();
+  assert.equal(p.osd.at(-1), "일본어 감지 - 자막 1개 생성 완료");
 });

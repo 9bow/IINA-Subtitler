@@ -105,6 +105,7 @@ test("silence and a matching spoken language do not invoke external engines", as
   assert.equal(silent.path, undefined);
   const same = await launch("same", { target: "en-GB", outputDirectory: "" }).wait();
   assert.equal(same.state, "same");
+  assert.equal(same.detected, "en");
   const automatic = await launch("no-model", { detector: "auto", target: "en" }).wait();
   assert.equal(automatic.state, "same");
   assert.ok(!fs.existsSync(path.join(root, "no-model", "TinyASR")));
@@ -158,6 +159,8 @@ test("a seek, player close and reopen preserve completed islands and fill only m
   assert.deepEqual([...final.matchAll(/^(\d+)$/gm)].map(m => +m[1]), [1, 2, 3, 4, 5]);
   const cached = await launch("resume", { ffmpeg: "/missing" }).wait();
   assert.equal(cached.path, done.path);
+  assert.equal(cached.stage, "existing");
+  assert.equal(done.detected, "en");
   assert.equal(calls() - before, 3);
   const continuous = await launch("continuous").wait();
   times(read(continuous.path)).forEach((t, i) => assert.ok(Math.abs(t - positions[i]) < 0.12));

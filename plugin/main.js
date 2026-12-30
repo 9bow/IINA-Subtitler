@@ -150,9 +150,26 @@ function refresh(job) {
     const percent = Math.floor(status.completed / job.request.duration * 100);
     summary = () => text("Subtitler: {0}% processed, {1} subtitles", percent, status.count);
   }
+  // A short job may finish between polls. Keep the language in the final message too.
+  const code = status.detected;
+  const language = code && ({ en: text("English"), ko: text("Korean"),
+    ja: text("Japanese"), zh: text("Chinese") }[code] || code);
+  const detected = language && text("Detected {0}", language);
+  let notice;
+  if (status.state === "complete") {
+    notice = status.stage === "existing" ? text("Loaded existing subtitles") :
+      status.path ? text("Generated {0} subtitles", status.count) : text("No speech found.");
+  } else if (status.state === "same") {
+    notice = summary();
+  }
   // A new target can match the audio even while an older translation is attached.
   if (status.state !== "running" && !status.path) detach();
   else display(job, status);
+  if (notice) core.osd(detected ? detected + " - " + notice : notice);
+  else if (detected && !job.announced) {
+    core.osd(detected);
+    job.announced = true;
+  }
   if (status.state !== "running") stop();
 }
 

@@ -65,7 +65,10 @@ final class Engines {
     func identify(_ samples: [Float]) async throws -> Language {
         if let source = job.source, !source.isEmpty { return try Language(source) }
         if job.detector == "tiny" {
-            return try Language(TinyModels.identify(samples, in: job.dataDirectory))
+            let verify = job.recognizer == "apple" && job.installSpeech != true
+            let source = try await TinyModels.identify(samples, in: job.dataDirectory,
+                                                       checkApple: verify, target: target.code)
+            return try Language(source)
         }
         return try await Language(AppleSpeech.identify(samples))
     }

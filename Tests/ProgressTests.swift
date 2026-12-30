@@ -32,6 +32,10 @@ struct ProgressTests {
         precondition(SpeechTiming.canJoin(0..<2100, 2400..<7200))
         precondition(!SpeechTiming.canJoin(0..<2100, 2401..<4300))
         precondition(!SpeechTiming.canJoin(0..<5000, 5200..<7201))
+        precondition(SpeechTiming.dialogue([]).isEmpty)
+        precondition(SpeechTiming.dialogue([0..<3000, 4000..<8000]) == [0..<8000])
+        let separate = [0..<3000, 4001..<6000, 7000..<12002]
+        precondition(SpeechTiming.dialogue(separate) == separate)
         // Extra audio for recognition must stay inside the unclaimed room between voices.
         let spoken = 1000..<3000
         precondition(SpeechTiming.withContext(spoken, within: 0..<4000) == 650..<3350)

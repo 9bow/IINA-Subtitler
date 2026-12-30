@@ -4,11 +4,13 @@
 
 在 IINA 中打开本地视频后，插件会自动检测所选音轨的语言，将语音翻译为指定语言并生成 UTF-8 格式的 SRT 字幕。生成过程中即可查看已完成的字幕。默认引擎 Apple Speech 和 Apple Translation 都在 Mac 上运行。
 
+IINA 在检测到语言时显示语言名称，生成完成后显示字幕条数。加载已有字幕和语言相同时有单独提示。详见[播放对比](docs/dialogue.md)。
+
 ## 安装与首次使用
 
 1. 需要 macOS 26 或更高版本，以及支持插件的 IINA。安装包包含适用于 Apple Silicon 和 Intel 的代码。Apple Speech 的可用性取决于设备和语言。
 2. 如果尚未安装 FFmpeg，可以运行 `brew install ffmpeg`。插件会查找 `/opt/homebrew/bin/ffmpeg` 和 `/usr/local/bin/ffmpeg`。如果安装在其他位置，请在设置中填写可执行文件的绝对路径。
-3. 从[最新版本](https://github.com/9bow/IINA-Subtitler/releases/latest)下载 `.iinaplgz` 和 `.sha256` 到同一文件夹。对于 1.2.1 版，请在该文件夹运行 `shasum -a 256 -c IINA-Subtitler-1.2.1-macos-universal.iinaplgz.sha256` 进行校验。源代码压缩包不包含已编译的辅助程序和模型。
+3. 从[最新版本](https://github.com/9bow/IINA-Subtitler/releases/latest)下载 `.iinaplgz` 和 `.sha256` 到同一文件夹。对于 1.3.0 版，请在该文件夹运行 `shasum -a 256 -c IINA-Subtitler-1.3.0-macos-universal.iinaplgz.sha256` 进行校验。源代码压缩包不包含已编译的辅助程序和模型。
 4. 在 IINA 的设置 > 插件中安装本地插件包，启用 **IINA Subtitler**。点击插件旁边的信息按钮，打开 **Settings**。
 5. 在 **Interface language** 中选择 **简体中文**。如需为英语视频生成中文字幕，请在 **字幕语言** 中选择 **简体中文** 或 **繁体中文**，然后打开视频。将 **SRT 保存位置** 留空即可保存在视频所在文件夹。也可以输入绝对路径或使用 `~/Movies/Subtitles` 格式。
 

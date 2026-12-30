@@ -8,6 +8,7 @@ struct Status: Encodable {
     let message: String?
     var failure: Failure?
     var stage: String?
+    var detected: String?
 }
 
 final class Subtitler {
@@ -42,7 +43,8 @@ final class Subtitler {
 
     func report(_ state: String, path: URL? = nil, stage: String? = nil) throws {
         let status = Status(state: state, path: path?.path, count: progress.cues.count,
-                            completed: progress.completed, message: nil, stage: stage)
+                            completed: progress.completed, message: nil, stage: stage,
+                            detected: (job.source ?? "").isEmpty ? progress.source : nil)
         try JSONEncoder().encode(status).write(to: control.appendingPathExtension("status"), options: .atomic)
     }
 
@@ -56,7 +58,7 @@ final class Subtitler {
 
     func run() async throws {
         if FileManager.default.fileExists(atPath: storage.final.path) {
-            try report("complete", path: storage.final)
+            try report("complete", path: storage.final, stage: "existing")
             return
         }
         progress = try storage.load()
@@ -105,14 +107,15 @@ final class Subtitler {
                     let voice = speech.flatMap { samples[($0.lowerBound * samplesPerMS)..<($0.upperBound * samplesPerMS)] }
                     try report("running", stage: "language")
                     let source = try await engines.identify(voice)
+                    progress.source = source.code
                     if source.code == target.code {
                         try storage.finish(progress)
                         try report("same")
                         return
                     }
-                    progress.source = source.code
                 }
 
+                if job.recognizer == "apple" { speech = SpeechTiming.dialogue(speech) }
                 for (index, range) in speech.enumerated() {
                     if try Self.read(control).sequence != sequence { continue gaps }
                     let start = cursor + range.lowerBound

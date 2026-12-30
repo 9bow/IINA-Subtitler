@@ -75,6 +75,21 @@ enum SpeechTiming {
         second.lowerBound - first.upperBound <= 300 && second.upperBound - first.lowerBound <= 7200
     }
 
+    // Keep neighbouring turns together for Apple Speech without changing the
+    // audio used for language detection or including long silent intervals.
+    static func dialogue(_ ranges: [Range<Int>]) -> [Range<Int>] {
+        var phrases: [Range<Int>] = []
+        for range in ranges {
+            if let last = phrases.last, range.lowerBound - last.upperBound <= 1000,
+               range.upperBound - last.lowerBound <= 8000 {
+                phrases[phrases.count - 1] = last.lowerBound..<range.upperBound
+            } else {
+                phrases.append(range)
+            }
+        }
+        return phrases
+    }
+
     // Speech recognizers can miss initial consonants when the clip starts at the detected onset.
     static func withContext(_ speech: Range<Int>, within available: Range<Int>) -> Range<Int> {
         max(available.lowerBound, speech.lowerBound - 350)..<min(available.upperBound, speech.upperBound + 350)

@@ -29,22 +29,47 @@ struct AppleSpeech {
     }
 
     func transcribe(_ samples: [Float]) async throws -> String {
-        try await recognize(samples).text
+        // 120 Hz second-order Butterworth high-pass at 16 kHz, equivalent to
+        // FFmpeg highpass=f=120. Keep VAD, language detection and playback untouched.
+        let k = tan(Double.pi * 120 / 16000)
+        let gain = 1 / (1 + sqrt(2) * k + k * k)
+        let a1 = 2 * (k * k - 1) * gain
+        let a2 = (1 - sqrt(2) * k + k * k) * gain
+        var z1 = 0.0, z2 = 0.0
+        let filtered = samples.map { sample -> Float in
+            let x = Double(sample) * gain
+            let y = x + z1
+            z1 = z2 - 2 * x - a1 * y
+            z2 = x - a2 * y
+            return Float(y)
+        }
+        return try await recognize(filtered).text
     }
 
     // Compare the same short speech sample across installed input locales.
-    static func identify(_ samples: [Float]) async throws -> String {
+    static func identify(_ samples: [Float], alternatives: [String: Float]? = nil) async throws -> String {
         let installed = await SpeechTranscriber.installedLocales
         let codes = Set(installed.compactMap { $0.language.languageCode?.identifier })
+        // Only reconsider a weak, unavailable TinyLID winner. Never promote an
+        // arbitrary installed language without acoustic support from both models.
+        if let alternatives, let winner = alternatives.max(by: { $0.value < $1.value }),
+           codes.count < 2 || codes.contains(winner.key) { return winner.key }
         let clip = Array(samples.prefix(6 * 16000))
+        let seconds = Double(clip.count) / 16000
         var best: (code: String, score: Double)?
         for code in codes.sorted() {
+            if let alternatives, (alternatives[code] ?? 0) < 0.05 { continue }
             try Task.checkCancellation()
             guard let model = try? await AppleSpeech(source: code),
                   let result = try? await model.recognize(clip), !result.text.isEmpty else { continue }
-            if result.score > (best?.score ?? 0) { best = (code, result.score) }
+            // A single confident interjection should not outweigh a full phrase.
+            let coverage = min(1, Double(result.text.count) / (2.5 * seconds))
+            let score = result.score * coverage
+            if score > (best?.score ?? 0) { best = (code, score) }
         }
-        guard let best else { throw Failure("Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.") }
+        guard let best, alternatives == nil || best.score >= 0.4 else {
+            throw Failure("Cannot detect speech. Set the spoken language in preferences and check the Apple Speech model.")
+        }
         return best.code
     }
 

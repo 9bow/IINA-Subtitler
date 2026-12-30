@@ -92,6 +92,10 @@ const phrases = {
   "Select an audio track in a local video.": [
     "이 Mac의 영상 파일에서 오디오 트랙을 선택하세요.", "ローカル動画の音声トラックを選んでください。", "请在本地视频中选择音轨。"
   ],
+  "Chinese": ["중국어", "中国語", "中文"],
+  "Detected {0}": ["{0} 감지", "{0}を検出", "检测到{0}"],
+  "Generated {0} subtitles": ["자막 {0}개 생성 완료", "字幕を{0}件作成しました", "已生成 {0} 条字幕"],
+  "Loaded existing subtitles": ["기존 자막을 불러왔습니다", "既存の字幕を読み込みました", "已加载已有字幕"],
   "Detecting spoken language...": ["음성 언어 감지 중...", "音声の言語を判定中...", "正在检测语音的语言..."],
   "The spoken language matches the target.": [
     "음성 언어와 자막 언어가 같습니다.", "音声と字幕の言語が同じです。", "语音和字幕语言相同。"
