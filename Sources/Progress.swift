@@ -41,6 +41,10 @@ struct Language {
     let tag: String
     let code: String
 
+    func prefersLowLatency(from source: String) -> Bool {
+        code == "ko" && ["en", "ja", "zh"].contains(source)
+    }
+
     init(_ value: String) throws {
         let input = value.isEmpty ? Locale.preferredLanguages.first ?? "en" : value
         let locale = Locale.Language(identifier: input)

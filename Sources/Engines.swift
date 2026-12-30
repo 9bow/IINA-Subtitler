@@ -96,9 +96,8 @@ final class Engines {
         let from = Locale.Language(identifier: source)
         let to = Locale.Language(identifier: target.tag)
         #if compiler(>=6.3)
-        // Only the English-to-Korean pair was benchmarked. Keep Apple's default
-        // when the fast language packs are missing or the OS predates this API.
-        if #available(macOS 26.4, *), source == "en", target.code == "ko",
+        // Keep the system strategy for unmeasured pairs and missing low-latency packs.
+        if #available(macOS 26.4, *), target.prefersLowLatency(from: source),
            case .installed = await LanguageAvailability(preferredStrategy: .lowLatency).status(from: from, to: to) {
             return TranslationSession(installedSource: from, target: to, preferredStrategy: .lowLatency)
         }

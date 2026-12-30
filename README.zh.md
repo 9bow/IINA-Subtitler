@@ -8,7 +8,7 @@
 
 1. 需要 macOS 26 或更高版本，以及支持插件的 IINA。安装包包含适用于 Apple Silicon 和 Intel 的代码。Apple Speech 的可用性取决于设备和语言。
 2. 如果尚未安装 FFmpeg，可以运行 `brew install ffmpeg`。插件会查找 `/opt/homebrew/bin/ffmpeg` 和 `/usr/local/bin/ffmpeg`。如果安装在其他位置，请在设置中填写可执行文件的绝对路径。
-3. 从[最新版本](https://github.com/9bow/IINA-Subtitler/releases/latest)下载 `.iinaplgz` 和 `.sha256` 到同一文件夹。对于 1.1.0 版，请在该文件夹运行 `shasum -a 256 -c IINA-Subtitler-1.1.0-macos-universal.iinaplgz.sha256` 进行校验。源代码压缩包不包含已编译的辅助程序和模型。
+3. 从[最新版本](https://github.com/9bow/IINA-Subtitler/releases/latest)下载 `.iinaplgz` 和 `.sha256` 到同一文件夹。对于 1.1.1 版，请在该文件夹运行 `shasum -a 256 -c IINA-Subtitler-1.1.1-macos-universal.iinaplgz.sha256` 进行校验。源代码压缩包不包含已编译的辅助程序和模型。
 4. 在 IINA 的设置 > 插件中安装本地插件包，启用 **IINA Subtitler**。点击插件旁边的信息按钮，打开 **Settings**。
 5. 在 **Interface language** 中选择 **简体中文**。如需为英语视频生成中文字幕，请在 **字幕语言** 中选择 **简体中文** 或 **繁体中文**，然后打开视频。将 **SRT 保存位置** 留空即可保存在视频所在文件夹。也可以输入绝对路径或使用 `~/Movies/Subtitles` 格式。
 
@@ -20,7 +20,7 @@
 - **字幕语言** 默认为 macOS 首选语言列表中的第一种语言。可直接选择英语、韩语、日语、简体中文或繁体中文。选择 **其他语言** 后可以输入 `fr`、`pt-BR` 等代码。插件会保留之前保存的自定义语言代码。
 - **语音语言** 由 Whisper 根据首个包含语音的片段自动检测。如果语音和字幕语言相同，或全程没有语音，则不生成字幕。中文语音与简体中文、繁体中文均视为同一种语言。从其他语言翻译为中文时，简体和繁体字幕分别保存。
 - **语音识别** 默认使用 Apple Speech。缺少模型时，请在插件菜单中选择 **下载 Apple Speech 模型并继续**。如果设备不支持该语言，可选择 **Whisper Base (本地)**。
-- **翻译** 默认使用 Apple Translation。请在系统设置 > 通用 > 语言与地区 > 翻译语言中下载源语言和目标语言。在 macOS 26.4 或更高版本上将英语翻译为韩语时，优先使用已安装的低延迟语言包。Apple Silicon 用户还可以参考 [MLX 引擎设置](docs/engines.md)。
+- **翻译** 默认使用 Apple Translation。请在系统设置 > 通用 > 语言与地区 > 翻译语言中下载源语言和目标语言。在 macOS 26.4 或更高版本上将英语、日语或普通话翻译为韩语时，优先使用已安装的低延迟语言包。Apple Silicon 用户还可以参考 [MLX 引擎设置](docs/engines.md)。
 
 ## 播放与恢复
 
@@ -48,4 +48,4 @@
 
 安装文件为 `dist/IINA-Subtitler.iinaplgz`。集成测试需要英语语音识别模型以及英语、韩语翻译语言包。
 
-[四种语言的验证结果](docs/validation.md#four-language-checks) | [翻译质量与速度](docs/translation.md) | [发布流程](README.md#releases) | [参考项目](README.md#related-projects-and-design) | [第三方声明](plugin/THIRD-PARTY-NOTICES.txt)
+[四种语言的验证结果](docs/validation.md#four-language-checks) | [翻译质量与速度](docs/translation.md) | [日语和普通话视频测试](docs/ja-zh.md) | [发布流程](README.md#releases) | [参考项目](README.md#related-projects-and-design) | [第三方声明](plugin/THIRD-PARTY-NOTICES.txt)

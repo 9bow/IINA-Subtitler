@@ -8,7 +8,7 @@ IINAで動画を開くと、選択中の音声トラックの言語を判定し�
 
 1. macOS 26以降とプラグインに対応したIINAが必要です。パッケージにはApple Silicon用とIntel用のコードが含まれます。Apple Speechの対応状況は機種と言語によって異なります。
 2. FFmpegがなければ `brew install ffmpeg` でインストールします。`/opt/homebrew/bin/ffmpeg` と `/usr/local/bin/ffmpeg` を自動で探します。別の場所にある場合は設定で実行ファイルの絶対パスを指定します。
-3. [最新リリース](https://github.com/9bow/IINA-Subtitler/releases/latest)から `.iinaplgz` と `.sha256` を同じフォルダにダウンロードします。1.1.0の場合はそのフォルダで `shasum -a 256 -c IINA-Subtitler-1.1.0-macos-universal.iinaplgz.sha256` を実行して確認します。ソースコードのアーカイブには実行ファイルとモデルが含まれません。
+3. [最新リリース](https://github.com/9bow/IINA-Subtitler/releases/latest)から `.iinaplgz` と `.sha256` を同じフォルダにダウンロードします。1.1.1の場合はそのフォルダで `shasum -a 256 -c IINA-Subtitler-1.1.1-macos-universal.iinaplgz.sha256` を実行して確認します。ソースコードのアーカイブには実行ファイルとモデルが含まれません。
 4. IINAの設定 > プラグインでローカルパッケージをインストールし、**IINA Subtitler** を有効にします。プラグインの横の情報ボタンをクリックし、**Settings** を開きます。
 5. **Interface language** で **日本語** を選択します。英語の動画を日本語字幕で見るには、**字幕の言語** も **日本語** にして動画を開きます。**SRTの保存先** が空欄なら動画と同じフォルダに保存します。絶対パスや `~/Movies/Subtitles` の形式も使えます。
 
@@ -20,7 +20,7 @@ IINAで動画を開くと、選択中の音声トラックの言語を判定し�
 - **字幕の言語** の初期値はmacOSの優先する言語の先頭です。英語、韓国語、日本語、中国語(簡体字)、中国語(繁体字)を直接選べます。ほかの言語は **その他の言語** で `fr` や `pt-BR` などの言語コードを入力します。以前の設定の言語コードも保持されます。
 - **音声の言語** は最初に発話がある区間からWhisperが自動判定します。音声と字幕の言語が同じ場合や発話がない場合、字幕は作成しません。中国語の音声に対しては簡体字も繁体字も同じ言語として扱います。別の言語から中国語に翻訳する場合は、簡体字と繁体字を別々のファイルに保存します。
 - **文字起こし** の初期値はApple Speechです。モデルがない場合はプラグインメニューで **Apple Speechモデルをダウンロードして再開** を選びます。お使いのMacで対応していない言語には **Whisper Base (ローカル)** を使用できます。
-- **翻訳** の初期値はApple Translationです。システム設定 > 一般 > 言語と地域 > 翻訳言語で原文と訳文の言語をダウンロードしてください。macOS 26.4以降で英語を韓国語に訳す場合は、利用可能なら低遅延のモデルを優先します。Apple Siliconでは[MLXの設定方法](docs/engines.md)も参照してください。
+- **翻訳** の初期値はApple Translationです。システム設定 > 一般 > 言語と地域 > 翻訳言語で原文と訳文の言語をダウンロードしてください。macOS 26.4以降で英語、日本語、中国語を韓国語に訳す場合は、利用可能なら低遅延のモデルを優先します。Apple Siliconでは[MLXの設定方法](docs/engines.md)も参照してください。
 
 ## 再生と再開
 
@@ -48,4 +48,4 @@ macOS 26 SDK、Swift、コマンドライン開発ツール、Node.js、FFmpeg�
 
 インストール用ファイルは `dist/IINA-Subtitler.iinaplgz` に出力します。統合テストには英語の音声認識モデルと英語、韓国語の翻訳言語パックが必要です。
 
-[4言語の検証](docs/validation.md#four-language-checks) | [翻訳品質と速度](docs/translation.md) | [リリース手順](README.md#releases) | [参考プロジェクト](README.md#related-projects-and-design) | [サードパーティに関する表記](plugin/THIRD-PARTY-NOTICES.txt)
+[4言語の検証](docs/validation.md#four-language-checks) | [翻訳品質と速度](docs/translation.md) | [日本語と中国語の動画検証](docs/ja-zh.md) | [リリース手順](README.md#releases) | [参考プロジェクト](README.md#related-projects-and-design) | [サードパーティに関する表記](plugin/THIRD-PARTY-NOTICES.txt)

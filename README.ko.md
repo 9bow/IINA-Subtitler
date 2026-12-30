@@ -8,7 +8,7 @@ IINA에서 영상을 열면 선택한 오디오 트랙의 언어를 감지하고
 
 1. macOS 26 이상과 플러그인을 지원하는 IINA가 필요합니다. 설치 파일은 Apple Silicon과 Intel용 코드를 포함합니다. Apple Speech 지원 여부는 기기와 언어에 따라 다릅니다.
 2. FFmpeg가 없다면 `brew install ffmpeg`로 설치합니다. 기본 경로는 `/opt/homebrew/bin/ffmpeg`와 `/usr/local/bin/ffmpeg`입니다. 다른 경로에 설치했다면 설정에서 실행 파일의 절대 경로를 지정합니다.
-3. [최신 릴리스](https://github.com/9bow/IINA-Subtitler/releases/latest)에서 `.iinaplgz`와 `.sha256`을 같은 폴더에 내려받습니다. 1.1.0은 해당 폴더에서 `shasum -a 256 -c IINA-Subtitler-1.1.0-macos-universal.iinaplgz.sha256`으로 확인합니다. 소스 코드 압축 파일에는 실행 파일과 모델이 들어 있지 않습니다.
+3. [최신 릴리스](https://github.com/9bow/IINA-Subtitler/releases/latest)에서 `.iinaplgz`와 `.sha256`을 같은 폴더에 내려받습니다. 1.1.1은 해당 폴더에서 `shasum -a 256 -c IINA-Subtitler-1.1.1-macos-universal.iinaplgz.sha256`으로 확인합니다. 소스 코드 압축 파일에는 실행 파일과 모델이 들어 있지 않습니다.
 4. IINA의 설정 > 플러그인에서 로컬 패키지를 설치하고 **IINA Subtitler**를 활성화합니다. 플러그인 옆 정보 버튼을 누르고 **Settings**를 엽니다.
 5. **Interface language**에서 **한국어**를 선택합니다. 영어 영상을 한국어로 보려면 **자막 언어**도 **한국어**로 선택하고 영상을 엽니다. **SRT 저장 위치**를 비워 두면 영상과 같은 폴더에 저장합니다. 절대 경로나 `~/Movies/Subtitles` 형식도 사용할 수 있습니다.
 
@@ -20,7 +20,7 @@ IINA에서 영상을 열면 선택한 오디오 트랙의 언어를 감지하고
 - **자막 언어**의 기본값은 macOS의 첫 번째 선호 언어입니다. 영어, 한국어, 일본어, 중국어(간체), 중국어(번체)를 바로 선택할 수 있습니다. 다른 언어는 **기타 언어**에서 `fr`, `pt-BR` 같은 코드를 입력하세요. 기존 언어 코드도 유지됩니다.
 - **음성 언어**는 첫 발화가 있는 구간에서 Whisper가 자동으로 감지합니다. 음성과 자막 언어가 같거나 발화가 없으면 자막을 만들지 않습니다. 중국어 음성은 간체와 번체 모두 같은 언어로 처리합니다. 다른 언어에서 중국어로 번역하면 간체와 번체가 별도 파일에 저장됩니다.
 - **받아쓰기**의 기본값은 Apple Speech입니다. 모델이 없으면 플러그인 메뉴에서 **Apple Speech 모델 다운로드 후 이어서 작업**을 선택합니다. 기기에서 해당 언어를 지원하지 않으면 **Whisper Base (로컬)**를 사용할 수 있습니다.
-- **번역**의 기본값은 Apple Translation입니다. 시스템 설정 > 일반 > 언어 및 지역 > 번역 언어에서 원본과 대상 언어를 다운로드하세요. macOS 26.4 이상에서 영어를 한국어로 번역할 때 저지연 언어팩이 있으면 우선 사용합니다. Apple Silicon에서는 [MLX 엔진 연결 방법](docs/engines.md)을 참고하세요.
+- **번역**의 기본값은 Apple Translation입니다. 시스템 설정 > 일반 > 언어 및 지역 > 번역 언어에서 원본과 대상 언어를 다운로드하세요. macOS 26.4 이상에서 영어, 일본어, 중국어를 한국어로 번역할 때 저지연 언어팩이 있으면 우선 사용합니다. Apple Silicon에서는 [MLX 엔진 연결 방법](docs/engines.md)을 참고하세요.
 
 ## 재생과 이어서 작업
 
@@ -48,4 +48,4 @@ macOS 26 SDK, Swift, 명령줄 개발 도구, Node.js와 FFmpeg가 필요합니�
 
 설치 파일은 `dist/IINA-Subtitler.iinaplgz`입니다. 통합 테스트에는 영어 받아쓰기와 영어 및 한국어 번역 언어팩이 필요합니다.
 
-[네 언어 검증](docs/validation.md#four-language-checks) | [번역 품질과 속도](docs/translation.md) | [릴리스 절차](README.md#releases) | [참고 프로젝트](README.md#related-projects-and-design) | [외부 구성 요소 고지](plugin/THIRD-PARTY-NOTICES.txt)
+[네 언어 검증](docs/validation.md#four-language-checks) | [번역 품질과 속도](docs/translation.md) | [일본어와 중국어 영상 검증](docs/ja-zh.md) | [릴리스 절차](README.md#releases) | [참고 프로젝트](README.md#related-projects-and-design) | [외부 구성 요소 고지](plugin/THIRD-PARTY-NOTICES.txt)

@@ -12,6 +12,13 @@ struct ProgressTests {
             precondition((try? Language(invalid)) == nil)
         }
         let system = try Language("")
+        let korean = try Language("ko-KR")
+        for source in ["en", "ja", "zh"] {
+            precondition(korean.prefersLowLatency(from: source))
+        }
+        precondition(!korean.prefersLowLatency(from: "fr"))
+        let japanese = try Language("ja")
+        precondition(!japanese.prefersLowLatency(from: "zh"))
         let simplified = try Language("zh-Hans")
         let traditional = try Language("zh-Hant")
         precondition(simplified.tag != traditional.tag)

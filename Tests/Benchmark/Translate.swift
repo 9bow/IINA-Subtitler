@@ -6,14 +6,15 @@ struct TranslationResult: Encodable {
     let error: String?
 }
 
-// Replay frozen English captions through the same engine and IPC path as the plugin.
+// Replay frozen captions through the same engine and IPC path as the plugin.
 @main
 struct Translate {
     static func main() async throws {
         let args = CommandLine.arguments
-        guard args.count == 2, args[1] == "apple" || args[1].hasPrefix("/") else {
-            throw Failure("Pass apple or an absolute worker path. Supply one English cue per line.")
+        guard (2...3).contains(args.count), args[1] == "apple" || args[1].hasPrefix("/") else {
+            throw Failure("Pass apple or an absolute worker path and an optional source language. Supply one cue per line.")
         }
+        let source = try Language(args.count == 3 ? args[2] : "en").code
         let apple = args[1] == "apple"
         let job = Job(media: "", audio: "", stream: "", duration: 0, position: 0, sequence: 0,
                       dataDirectory: "", outputDirectory: "", target: "ko", ffmpeg: "", recognizer: "apple",
@@ -26,7 +27,7 @@ struct Translate {
             var text = ""
             var failure: String?
             do {
-                text = try await engines.translate(line, source: "en")
+                text = try await engines.translate(line, source: source)
                     .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
                 if text.isEmpty { failure = "Empty translation" }
             } catch {
